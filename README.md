@@ -1,6 +1,6 @@
 # malo
 
-malo is a monospace font for mixed chinese and english text. latin glyphs come from menlo, the monospace font that ships with macos. cjk glyphs come from [wenyuan sans sc](https://github.com/takushun-wu/WenYuanFonts). every cjk glyph is exactly two latin cells wide, so code and markdown tables stay aligned.
+malo is a monospace font for mixed chinese and english text. latin glyphs come from menlo, the monospace font that ships with macos. cjk glyphs come from [wenyuan rounded sc](https://github.com/takushun-wu/WenYuanFonts). every cjk glyph is exactly two latin cells wide, so code and markdown tables stay aligned.
 
 variants swap the latin glyphs:
 
@@ -38,4 +38,4 @@ latin glyphs stay as they ship, apart from the changes below. menlo bold has no 
 
 ## licenses
 
-menlo comes with macos and can't be shared alone. berkeley mono is a commercial font from u.s. graphics and can't be shared either. goeist mono and maple mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
+menlo comes with macos and can't be shared alone. berkeley mono is a commercial font from u.s. graphics and can't be shared either. goeist mono and maple mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan rounded uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.

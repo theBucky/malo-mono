@@ -1,4 +1,4 @@
-"""Build the Malo fonts: latin monospace glyphs with WenYuan Sans SC CJK glyphs at 2:1 width."""
+"""Build the Malo fonts: latin monospace glyphs with WenYuan Rounded SC CJK glyphs at 2:1 width."""
 
 import argparse
 import io
@@ -15,6 +15,7 @@ from typing import Self
 from fontTools import subset
 from fontTools.misc.transform import Transform
 from fontTools.pens.cu2quPen import Cu2QuPointPen
+from fontTools.pens.filterPen import DecomposingFilterPointPen
 from fontTools.pens.ttGlyphPen import TTGlyphPointPen
 from fontTools.ttLib import TTCollection, TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
@@ -221,7 +222,7 @@ def wenyuan_subset() -> Path:
     path = CACHE / "wenyuan-subset.ttf"
     if path.exists():
         return path
-    font = TTFont(fetch_release("takushun-wu/WenYuanFonts", "WenYuanSansSCVF.ttf"))
+    font = TTFont(fetch_release("takushun-wu/WenYuanFonts", "WenYuanRoundedSCVF.ttf"))
     print("subset wenyuan")
     options = subset.Options()
     options.drop_tables += ["BASE", "GDEF", "GPOS", "GSUB", "MVAR", "STAT", "VVAR", "vhea", "vmtx"]
@@ -239,6 +240,16 @@ def wenyuan_subset() -> Path:
     subsetter.subset(font)
     font.save(path)
     return path
+
+
+def decompose_components(font: TTFont) -> None:
+    """Replace each composite glyph with its own contours, which `transform_glyphs` can move."""
+    glyph_set, glyf = font.getGlyphSet(), font["glyf"]
+    for name in font.getGlyphOrder():
+        if glyf[name].isComposite():
+            pen = TTGlyphPointPen(None)
+            glyph_set[name].drawPoints(DecomposingFilterPointPen(pen, glyph_set))
+            glyf[name] = pen.glyph()
 
 
 def transform_glyphs(font: TTFont, transform: Transform) -> None:
@@ -260,6 +271,7 @@ def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
         font = TTFont(wenyuan_subset())
         print(f"instantiate wenyuan {weight}")
         instancer.instantiateVariableFont(font, {"wght": weight, "ital": 0}, inplace=True)
+        decompose_components(font)
         scale_upem(font, grid.upem)
         hmtx = font["hmtx"]
         for name in font.getGlyphOrder():
