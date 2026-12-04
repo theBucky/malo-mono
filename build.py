@@ -60,6 +60,7 @@ CJK_RANGES = (
 class Style:
     name: str
     weight: int
+    cjk_weight: int
     italic: bool
 
     @property
@@ -72,10 +73,10 @@ class Style:
 
 
 STYLES = (
-    Style("Regular", 400, False),
-    Style("Italic", 400, True),
-    Style("Bold", 700, False),
-    Style("Bold Italic", 700, True),
+    Style("Regular", weight=400, cjk_weight=425, italic=False),
+    Style("Italic", weight=400, cjk_weight=425, italic=True),
+    Style("Bold", weight=700, cjk_weight=700, italic=False),
+    Style("Bold Italic", weight=700, cjk_weight=700, italic=True),
 )
 
 
@@ -357,7 +358,7 @@ def rename(font: TTFont, family: str, style: Style, copyright_notice: str) -> No
 def build(family: str, style: Style) -> Path:
     latin = FAMILIES[family](style)
     grid = Grid.of(latin)
-    cjk = cjk_glyphs(style.weight, grid)
+    cjk = cjk_glyphs(style.cjk_weight, grid)
     copyright_notice = f"{latin['name'].getDebugName(0)} {cjk['name'].getDebugName(0)}"
     merge_glyphs(latin, cjk)
     set_line_height(latin, grid)
