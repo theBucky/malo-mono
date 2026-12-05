@@ -1,4 +1,4 @@
-"""Build the Malo fonts: latin monospace glyphs with WenYuan Rounded SC CJK glyphs at 2:1 width."""
+"""Build the Malo fonts: latin monospace glyphs with WenYuan Sans SC CJK glyphs at 2:1 width."""
 
 import argparse
 import io
@@ -15,7 +15,6 @@ from typing import Self
 from fontTools import subset
 from fontTools.misc.transform import Transform
 from fontTools.pens.cu2quPen import Cu2QuPointPen
-from fontTools.pens.filterPen import DecomposingFilterPointPen
 from fontTools.pens.ttGlyphPen import TTGlyphPointPen
 from fontTools.ttLib import TTCollection, TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
@@ -25,7 +24,6 @@ from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).parent
-# fonts placed by hand, which the build only reads.
 UPSTREAM = ROOT / "sources" / "upstream"
 CACHE = ROOT / "build"
 OUTPUT = ROOT / "fonts"
@@ -82,13 +80,9 @@ STYLES = (
 
 @dataclass(frozen=True)
 class Grid:
-    """The measures of a latin font that cjk glyphs and line metrics follow."""
-
     upem: int
     cell: int
-    # the middle of the capitals.
     midline: float
-    # the horizontal shift per unit of height, zero for upright fonts.
     slant: float
 
     @classmethod
@@ -104,10 +98,6 @@ class Grid:
 
 
 def fetch_release(repo: str, asset: str) -> Path:
-    """Download `asset` of the latest `repo` release into the cache unless a copy is there.
-
-    `{tag}` in `asset` stands for the release tag.
-    """
     dest = CACHE / asset.format(tag="latest")
     if not dest.exists():
         latest = f"https://api.github.com/repos/{repo}/releases/latest"
@@ -151,18 +141,29 @@ def load_berkeley_mono(style: Style) -> TTFont:
     return TTFont(UPSTREAM / f"BerkeleyMono-{variant}.ttf")
 
 
-def load_goeist_mono(style: Style) -> TTFont:
-    release = fetch_release("shadcn-labs/goeist-font", "GoeistMono-{tag}.zip")
+def pin_weight(font: TTFont, weight: int) -> None:
+    instancer.instantiateVariableFont(font, {"wght": weight}, inplace=True)
+    # the instancer leaves an incomplete STAT table on pinned weights.
+    del font["STAT"]
+    font["name"].removeUnusedNames(font)
+
+
+def load_geist_mono(style: Style) -> TTFont:
+    release = fetch_release("vercel/geist-font", "geist-font-{tag}.zip")
+    variant = "-Italic" if style.italic else ""
     with zipfile.ZipFile(release) as archive:
-        font = TTFont(io.BytesIO(archive.read(f"GoeistMono/ttf/GoeistMono-{style.slug}.ttf")))
-    # ligatures, including the coding ligatures in ss11, draw several characters in one cell.
+        font = TTFont(
+            io.BytesIO(archive.read(f"geist-font/GeistMono/variable/GeistMono{variant}[wght].ttf"))
+        )
+    pin_weight(font, style.weight if style.bold else 420)
+    # coding ligatures in ss11 draw several characters in one cell.
     features = {
         record.FeatureTag
         for table in ("GSUB", "GPOS")
         for record in font[table].table.FeatureList.FeatureRecord
     }
     options = subset.Options(
-        layout_features=sorted(features - {"calt", "dlig", "liga", "ss11"}),
+        layout_features=sorted(features - {"ss11"}),
         name_IDs=["*"],
         glyph_names=True,
         notdef_outline=True,
@@ -177,10 +178,7 @@ def load_goeist_mono(style: Style) -> TTFont:
 def load_maple_mono(style: Style) -> TTFont:
     variant = "-Italic" if style.italic else ""
     font = TTFont(UPSTREAM / f"MapleMonoNL{variant}[wght].ttf")
-    instancer.instantiateVariableFont(font, {"wght": style.weight}, inplace=True)
-    # the instancer leaves a STAT table that names no regular weight, so drop the table and its names.
-    del font["STAT"]
-    font["name"].removeUnusedNames(font)
+    pin_weight(font, style.weight)
     return font
 
 
@@ -212,18 +210,17 @@ def load_hack(style: Style) -> TTFont:
 FAMILIES = {
     "Malo": load_menlo,
     "Malokeley": load_berkeley_mono,
-    "Maloist": load_goeist_mono,
+    "Maloist": load_geist_mono,
     "Malople": load_maple_mono,
     "Maloha": load_hack,
 }
 
 
 def wenyuan_subset() -> Path:
-    """WenYuan cut down to its full-width glyphs in `CJK_RANGES`."""
     path = CACHE / "wenyuan-subset.ttf"
     if path.exists():
         return path
-    font = TTFont(fetch_release("takushun-wu/WenYuanFonts", "WenYuanRoundedSCVF.ttf"))
+    font = TTFont(fetch_release("takushun-wu/WenYuanFonts", "WenYuanSansSCVF.ttf"))
     print("subset wenyuan")
     options = subset.Options()
     options.drop_tables += ["BASE", "GDEF", "GPOS", "GSUB", "MVAR", "STAT", "VVAR", "vhea", "vmtx"]
@@ -243,16 +240,6 @@ def wenyuan_subset() -> Path:
     return path
 
 
-def decompose_components(font: TTFont) -> None:
-    """Replace each composite glyph with its own contours, which `transform_glyphs` can move."""
-    glyph_set, glyf = font.getGlyphSet(), font["glyf"]
-    for name in font.getGlyphOrder():
-        if glyf[name].isComposite():
-            pen = TTGlyphPointPen(None)
-            glyph_set[name].drawPoints(DecomposingFilterPointPen(pen, glyph_set))
-            glyf[name] = pen.glyph()
-
-
 def transform_glyphs(font: TTFont, transform: Transform) -> None:
     glyf, hmtx = font["glyf"], font["hmtx"]
     for name in font.getGlyphOrder():
@@ -265,14 +252,12 @@ def transform_glyphs(font: TTFont, transform: Transform) -> None:
 
 
 def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
-    """WenYuan at `weight`, scaled into double cells of `grid`, centred on its midline, and sheared."""
     advance = 2 * grid.cell
     path = CACHE / f"wenyuan-{weight}-{grid.upem}-{advance}-{grid.midline:g}.ttf"
     if not path.exists():
         font = TTFont(wenyuan_subset())
         print(f"instantiate wenyuan {weight}")
         instancer.instantiateVariableFont(font, {"wght": weight, "ital": 0}, inplace=True)
-        decompose_components(font)
         scale_upem(font, grid.upem)
         hmtx = font["hmtx"]
         for name in font.getGlyphOrder():
@@ -291,7 +276,6 @@ def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
 
 
 def merge_glyphs(latin: TTFont, source: TTFont) -> None:
-    """Map every codepoint of `source` to its glyph, over any glyph `latin` has for it."""
     added = {}
     renamed = {}
     taken = set(latin.getGlyphOrder())
@@ -318,7 +302,6 @@ def merge_glyphs(latin: TTFont, source: TTFont) -> None:
 
 
 def set_line_height(font: TTFont, grid: Grid) -> None:
-    """Centre a `LINE_HEIGHT` line box on the midline of `grid`."""
     line_height = round(LINE_HEIGHT * grid.upem)
     ascent = round(grid.midline + line_height / 2)
     descent = ascent - line_height
