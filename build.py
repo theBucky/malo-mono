@@ -234,10 +234,31 @@ def load_noto_sans_mono(style: Style) -> TTFont:
             io.BytesIO(archive.read("NotoSansMono/unhinted/variable/NotoSansMono[wdth,wght].ttf"))
         )
     pin_axes(font, wght=style.weight if style.bold else 420, wdth=100)
+    cmap, glyf = unicode_cmap(font), font["glyf"]
+    x_glyph, cap_glyph = glyf[cmap[ord("x")]], glyf[cmap[ord("H")]]
+    x_mid = (x_glyph.yMin + x_glyph.yMax) / 2
+    op_mid = (x_mid + (cap_glyph.yMin + cap_glyph.yMax) / 2) / 2
+    # noto sans mono sets horizontal arrows near the baseline and `-` below `=<>+`.
+    shifted = set()
+    for codepoints, target in (
+        (range(0x2190, 0x2200), x_mid),
+        ([ord(c) for c in "-=<>+"], op_mid),
+    ):
+        for cp in codepoints:
+            if cp in cmap:
+                name = cmap[cp]
+                glyph = glyf[name]
+                dy = round(target - (glyph.yMin + glyph.yMax) / 2)
+                glyph.coordinates = GlyphCoordinates([(x, y + dy) for x, y in glyph.coordinates])
+                glyph.recalcBounds(glyf)
+                shifted.add(name)
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        if glyph.isComposite() and any(c.glyphName in shifted for c in glyph.components):
+            glyph.recalcBounds(glyf)
     if style.italic:
         font["post"].italicAngle = -11
         grid = Grid.of(font)
-        cmap = unicode_cmap(font)
         # box drawing and block elements stay upright so cell-aligned borders stay unbroken.
         upright = frozenset(cmap[cp] for cp in range(0x2500, 0x25A0) if cp in cmap)
         transform_glyphs(font, grid.shear, skip=upright)
@@ -407,6 +428,8 @@ def build(family: str, style: Style) -> Path:
     merge_glyphs(latin, cjk)
     set_line_height(latin, grid)
     latin["post"].underlineThickness = round(UNDERLINE_THICKNESS * grid.upem)
+    latin["post"].isFixedPitch = 1
+    latin["OS/2"].xAvgCharWidth = grid.cell
     rename(latin, family, style, copyright_notice)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     output = OUTPUT / f"{latin['name'].getDebugName(6)}.ttf"
