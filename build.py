@@ -16,7 +16,7 @@ from fontTools import subset
 from fontTools.misc.transform import Transform
 from fontTools.pens.cu2quPen import Cu2QuPointPen
 from fontTools.pens.ttGlyphPen import TTGlyphPointPen
-from fontTools.ttLib import TTCollection, TTFont
+from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
@@ -31,7 +31,7 @@ OUTPUT = ROOT / "fonts"
 VERSION = "0.1"
 
 CJK_SCALE = 0.96
-LINE_HEIGHT = 1.3
+LINE_HEIGHT = 1.36
 # ghostty draws box drawing itself, with lines as thick as the underline.
 UNDERLINE_THICKNESS = 0.1
 
@@ -97,20 +97,25 @@ class Grid:
         )
 
 
-def fetch_release(repo: str, asset: str) -> Path:
-    dest = CACHE / asset.format(tag="latest")
+def download(url: str, name: str) -> Path:
+    dest = CACHE / name
     if not dest.exists():
-        latest = f"https://api.github.com/repos/{repo}/releases/latest"
-        with urllib.request.urlopen(latest) as response:
-            tag = json.load(response)["tag_name"]
-        download(f"https://github.com/{repo}/releases/download/{tag}/{asset.format(tag=tag)}", dest)
+        print(f"download {url}")
+        CACHE.mkdir(exist_ok=True)
+        urllib.request.urlretrieve(url, dest)
     return dest
 
 
-def download(url: str, dest: Path) -> None:
-    print(f"download {url}")
-    CACHE.mkdir(exist_ok=True)
-    urllib.request.urlretrieve(url, dest)
+def fetch_release(repo: str, asset: str) -> Path:
+    name = asset.format(tag="latest")
+    if (dest := CACHE / name).exists():
+        return dest
+    latest = f"https://api.github.com/repos/{repo}/releases/latest"
+    with urllib.request.urlopen(latest) as response:
+        tag = json.load(response)["tag_name"]
+    return download(
+        f"https://github.com/{repo}/releases/download/{tag}/{asset.format(tag=tag)}", name
+    )
 
 
 def unicode_cmap(font: TTFont) -> dict[int, str]:
@@ -119,20 +124,25 @@ def unicode_cmap(font: TTFont) -> dict[int, str]:
     return cmap
 
 
-def load_menlo(style: Style) -> TTFont:
-    menlo = TTCollection(UPSTREAM / "Menlo.ttc")
-    fonts = {font["name"].getDebugName(6): font for font in menlo.fonts}
-    font = fonts[f"Menlo-{style.slug}"]
-    if style.bold:
-        # menlo bold has no box drawing, so take the upright regular glyphs as menlo italic does.
-        # their hinting calls into the regular font program, so drop it.
-        regular = fonts["Menlo-Regular"]
-        options = subset.Options(hinting=False)
-        options.drop_tables += ["feat", "meta", "morx"]
-        subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=BOX_DRAWING)
-        subsetter.subset(regular)
-        merge_glyphs(font, regular)
+def load_meslo(style: Style) -> TTFont:
+    version = "v1.2.1"
+    release = download(
+        f"https://github.com/andreberg/Meslo-Font/raw/{version}"
+        f"/dist/{version}/Meslo%20LG%20{version}.zip",
+        f"meslo-lg-{version}.zip",
+    )
+    with zipfile.ZipFile(release) as archive:
+        font = TTFont(io.BytesIO(archive.read(f"Meslo LG {version}/MesloLGM-{style.slug}.ttf")))
+        if style.bold:
+            # meslo bold has no box drawing, so take the upright regular glyphs as meslo italic does.
+            # their hinting calls into the regular font program, so drop it.
+            regular = TTFont(io.BytesIO(archive.read(f"Meslo LG {version}/MesloLGM-Regular.ttf")))
+            options = subset.Options(hinting=False)
+            options.drop_tables += ["FFTM", "feat", "morx", "prop"]
+            subsetter = subset.Subsetter(options)
+            subsetter.populate(unicodes=BOX_DRAWING)
+            subsetter.subset(regular)
+            merge_glyphs(font, regular)
     return font
 
 
@@ -187,9 +197,10 @@ def load_hack(style: Style) -> TTFont:
     with zipfile.ZipFile(release) as archive:
         font = TTFont(io.BytesIO(archive.read(f"ttf/Hack-{style.slug}.ttf")))
     commit = "9fab7328cfc208046cb7f3d713ec97a724d8219a"
-    designs = CACHE / f"alt-hack-{commit}.zip"
-    if not designs.exists():
-        download(f"https://github.com/source-foundry/alt-hack/archive/{commit}.zip", designs)
+    designs = download(
+        f"https://github.com/source-foundry/alt-hack/archive/{commit}.zip",
+        f"alt-hack-{commit}.zip",
+    )
     cmap, glyf, hmtx = unicode_cmap(font), font["glyf"], font["hmtx"]
     with zipfile.ZipFile(designs) as archive:
         glyphs = zipfile.Path(archive, f"alt-hack-{commit}/glyphs/")
@@ -208,7 +219,7 @@ def load_hack(style: Style) -> TTFont:
 
 
 FAMILIES = {
-    "Malo": load_menlo,
+    "Malo": load_meslo,
     "Malokeley": load_berkeley_mono,
     "Maloist": load_geist_mono,
     "Malople": load_maple_mono,
@@ -283,13 +294,15 @@ def merge_glyphs(latin: TTFont, source: TTFont) -> None:
         name = f"uni{codepoint:04X}"
         added[codepoint] = renamed.setdefault(glyph, f"{name}.cjk" if name in taken else name)
     glyph_order = latin.getGlyphOrder() + list(renamed.values())
+    # read before setGlyphOrder, which extends the glyph order hdmx and LTSH decompile against.
     if "hdmx" in latin:
-        # read before inserting glyphs, which extends the glyph order hdmx decompiles against.
         upem, hdmx = latin["head"].unitsPerEm, latin["hdmx"].hdmx
         for ppem, widths in hdmx.items():
             hdmx[ppem] = dict(widths) | {
                 new: round(source["hmtx"][old][0] * ppem / upem) for old, new in renamed.items()
             }
+    if "LTSH" in latin:
+        latin["LTSH"].yPels.update(dict.fromkeys(renamed.values(), 1))
     for old, new in renamed.items():
         latin["glyf"][new] = source["glyf"][old]
         latin["hmtx"][new] = source["hmtx"][old]
@@ -309,6 +322,8 @@ def set_line_height(font: TTFont, grid: Grid) -> None:
     hhea.ascent, hhea.descent, hhea.lineGap = ascent, descent, 0
     os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = ascent, descent, 0
     os2.usWinAscent, os2.usWinDescent = ascent, -descent
+    if "VDMX" in font:
+        del font["VDMX"]
 
 
 def rename(font: TTFont, family: str, style: Style, copyright_notice: str) -> None:
