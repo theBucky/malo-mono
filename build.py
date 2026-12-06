@@ -19,6 +19,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPointPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.scaleUpem import scale_upem
+from fontTools.ttLib.tables import otTables, otTraverse
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
@@ -84,6 +85,10 @@ class Grid:
     cell: int
     midline: float
     slant: float
+
+    @property
+    def shear(self) -> Transform:
+        return Transform(1, 0, self.slant, 1, -self.slant * self.midline, 0)
 
     @classmethod
     def of(cls, latin: TTFont) -> Self:
@@ -151,9 +156,9 @@ def load_berkeley_mono(style: Style) -> TTFont:
     return TTFont(UPSTREAM / f"BerkeleyMono-{variant}.ttf")
 
 
-def pin_weight(font: TTFont, weight: int) -> None:
-    instancer.instantiateVariableFont(font, {"wght": weight}, inplace=True)
-    # the instancer leaves an incomplete STAT table on pinned weights.
+def pin_axes(font: TTFont, **axes: float) -> None:
+    instancer.instantiateVariableFont(font, axes, inplace=True)
+    # the instancer leaves an incomplete STAT table on pinned axes.
     del font["STAT"]
     font["name"].removeUnusedNames(font)
 
@@ -165,7 +170,7 @@ def load_geist_mono(style: Style) -> TTFont:
         font = TTFont(
             io.BytesIO(archive.read(f"geist-font/GeistMono/variable/GeistMono{variant}[wght].ttf"))
         )
-    pin_weight(font, style.weight if style.bold else 420)
+    pin_axes(font, wght=style.weight if style.bold else 420)
     # coding ligatures in ss11 draw several characters in one cell.
     features = {
         record.FeatureTag
@@ -188,7 +193,7 @@ def load_geist_mono(style: Style) -> TTFont:
 def load_maple_mono(style: Style) -> TTFont:
     variant = "-Italic" if style.italic else ""
     font = TTFont(UPSTREAM / f"MapleMonoNL{variant}[wght].ttf")
-    pin_weight(font, style.weight)
+    pin_axes(font, wght=style.weight)
     return font
 
 
@@ -218,12 +223,42 @@ def load_hack(style: Style) -> TTFont:
     return font
 
 
+def load_noto_sans_mono(style: Style) -> TTFont:
+    tag = "NotoSansMono-v2.014"
+    release = download(
+        f"https://github.com/notofonts/latin-greek-cyrillic/releases/download/{tag}/{tag}.zip",
+        f"{tag}.zip",
+    )
+    with zipfile.ZipFile(release) as archive:
+        font = TTFont(
+            io.BytesIO(archive.read("NotoSansMono/unhinted/variable/NotoSansMono[wdth,wght].ttf"))
+        )
+    pin_axes(font, wght=style.weight if style.bold else 420, wdth=100)
+    if style.italic:
+        font["post"].italicAngle = -11
+        grid = Grid.of(font)
+        cmap = unicode_cmap(font)
+        # box drawing and block elements stay upright so cell-aligned borders stay unbroken.
+        upright = frozenset(cmap[cp] for cp in range(0x2500, 0x25A0) if cp in cmap)
+        transform_glyphs(font, grid.shear, skip=upright)
+        for path in otTraverse.dfs_base_table(font["GPOS"].table):
+            anchor = path[-1].value
+            if isinstance(anchor, otTables.Anchor):
+                anchor.XCoordinate = round(
+                    grid.shear.transformPoint((anchor.XCoordinate, anchor.YCoordinate))[0]
+                )
+        font["hhea"].caretSlopeRise = grid.upem
+        font["hhea"].caretSlopeRun = round(grid.upem * grid.slant)
+    return font
+
+
 FAMILIES = {
     "Malo": load_meslo,
     "Malokeley": load_berkeley_mono,
     "Maloist": load_geist_mono,
     "Malople": load_maple_mono,
     "Maloha": load_hack,
+    "Maloto": load_noto_sans_mono,
 }
 
 
@@ -251,13 +286,24 @@ def wenyuan_subset() -> Path:
     return path
 
 
-def transform_glyphs(font: TTFont, transform: Transform) -> None:
+def transform_glyphs(
+    font: TTFont, transform: Transform, skip: frozenset[str] = frozenset()
+) -> None:
     glyf, hmtx = font["glyf"], font["hmtx"]
-    for name in font.getGlyphOrder():
+    linear = Transform(*transform[:4], 0, 0)
+    names = [name for name in font.getGlyphOrder() if name not in skip]
+    for name in names:
         glyph = glyf[name]
-        if glyph.numberOfContours:
+        if glyph.isComposite():
+            for component in glyph.components:
+                x, y = linear.transformPoint((component.x, component.y))
+                component.x, component.y = round(x), round(y)
+        elif glyph.numberOfContours > 0:
             points = transform.transformPoints(glyph.coordinates)
             glyph.coordinates = GlyphCoordinates([(round(x), round(y)) for x, y in points])
+    for name in names:
+        glyph = glyf[name]
+        if glyph.numberOfContours != 0:
             glyph.recalcBounds(glyf)
             hmtx[name] = (hmtx[name][0], glyph.xMin)
 
@@ -282,7 +328,7 @@ def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
         font.save(path)
     font = TTFont(path)
     if grid.slant:
-        transform_glyphs(font, Transform(1, 0, grid.slant, 1, -grid.slant * grid.midline, 0))
+        transform_glyphs(font, grid.shear)
     return font
 
 

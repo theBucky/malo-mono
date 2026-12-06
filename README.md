@@ -8,6 +8,7 @@ variants swap the latin glyphs:
 - maloist: [geist mono](https://github.com/vercel/geist-font)
 - malople: [maple mono](https://github.com/subframe7536/maple-font) nl, the cut without ligatures
 - maloha: [hack](https://github.com/source-foundry/Hack), with the slashed zero and straight i from [alt-hack](https://github.com/source-foundry/alt-hack)
+- maloto: [noto sans mono](https://github.com/notofonts/latin-greek-cyrillic)
 
 ## build
 
@@ -24,7 +25,7 @@ the build only reads these latin fonts from `sources/upstream/`, so place them t
 - malokeley: the four berkeley mono files (`BerkeleyMono-Regular.ttf`, `-Oblique`, `-Bold`, `-Bold-Oblique`)
 - malople: the two maple mono nl variable fonts (`MapleMonoNL[wght].ttf`, `MapleMonoNL-Italic[wght].ttf`)
 
-wenyuan, geist mono and hack are downloaded from their latest github releases into `build/`, beside the intermediate fonts, so clearing `build/` also updates them. meslo lg m (tag `v1.2.1`) and the alt-hack glyphs (a pinned commit) are downloaded there too. open `specimen.html` in a browser to see every font.
+wenyuan, geist mono and hack are downloaded from their latest github releases into `build/`, beside the intermediate fonts, so clearing `build/` also updates them. meslo lg m (tag `v1.2.1`), noto sans mono (tag `NotoSansMono-v2.014`) and the alt-hack glyphs (a pinned commit) are downloaded there too. open `specimen.html` in a browser to see every font.
 
 ## how the build works
 
@@ -33,8 +34,8 @@ wenyuan, geist mono and hack are downloaded from their latest github releases in
 3. for italics, slant the cjk glyphs to the latin italic angle.
 4. add the cjk glyphs to the latin font, set the line height to 1.36 em around the same middle, make the underline 0.1 em thick, and rename the font. ghostty draws box drawing itself as thick as the underline, so every font gets the same box lines as berkeley mono.
 
-latin glyphs stay as they ship, apart from the changes below. meslo bold has no box drawing, so malo bold takes those glyphs from meslo regular, the same ones meslo italic uses. geist mono ships as variable fonts with coding ligatures, which draw several characters in one cell, so maloist pins the weight at 420 and 700 and drops the ligatures. maple mono ships as variable fonts, so malople pins the weight at 400 and 700. maloha swaps in the slashed zero and the straight i, with its accented forms, from alt-hack. the em size, cell width, the capital middle and the italic angle all come from the latin font. to change cjk size or line height, edit `CJK_SCALE` or `LINE_HEIGHT` in `build.py` and rebuild with `--clean`.
+latin glyphs stay as they ship, apart from the changes below. meslo bold has no box drawing, so malo bold takes those glyphs from meslo regular, the same ones meslo italic uses. geist mono ships as variable fonts with coding ligatures, which draw several characters in one cell, so maloist pins the weight at 420 and 700 and drops the ligatures. maple mono ships as variable fonts, so malople pins the weight at 400 and 700. maloha swaps in the slashed zero and the straight i, with its accented forms, from alt-hack. noto sans mono ships as a variable upright font, so maloto pins the weight at 420 and 700 with default width and slants glyphs 11 degrees for italics. the em size, cell width, the capital middle and the italic angle all come from the latin font. to change cjk size or line height, edit `CJK_SCALE` or `LINE_HEIGHT` in `build.py` and rebuild with `--clean`.
 
 ## licenses
 
-meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics and can't be shared. geist mono and maple mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
+meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics and can't be shared. geist mono, maple mono and noto sans mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
