@@ -206,20 +206,19 @@ def load_hack(style: Style) -> TTFont:
         f"https://github.com/source-foundry/alt-hack/archive/{commit}.zip",
         f"alt-hack-{commit}.zip",
     )
-    cmap, glyf, hmtx = unicode_cmap(font), font["glyf"], font["hmtx"]
     with zipfile.ZipFile(designs) as archive:
-        glyphs = zipfile.Path(archive, f"alt-hack-{commit}/glyphs/")
-        # the slashed zero, and the straight i with its accented forms.
-        for design in ("u0030-forwardslash", "u*-slab"):
-            for glif in glyphs.glob(f"{design}/{style.slug.lower()}/*.glif"):
-                source = SimpleNamespace()
-                pen = TTGlyphPointPen(None)
-                readGlyphFromString(glif.read_bytes(), source, Cu2QuPointPen(pen, max_err=1))
-                glyph = pen.glyph()
-                glyph.recalcBounds(glyf)
-                name = cmap[source.unicodes[0]]
-                glyf[name] = glyph
-                hmtx[name] = (source.width, glyph.xMin)
+        glif = archive.read(
+            f"alt-hack-{commit}/glyphs/u0030-forwardslash/{style.slug.lower()}/zero.glif"
+        )
+    source = SimpleNamespace()
+    pen = TTGlyphPointPen(None)
+    readGlyphFromString(glif, source, Cu2QuPointPen(pen, max_err=1))
+    glyph = pen.glyph()
+    glyf = font["glyf"]
+    glyph.recalcBounds(glyf)
+    name = unicode_cmap(font)[ord("0")]
+    glyf[name] = glyph
+    font["hmtx"][name] = (source.width, glyph.xMin)
     return font
 
 
