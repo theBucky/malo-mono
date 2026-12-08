@@ -34,7 +34,7 @@ OUTPUT = ROOT / "fonts"
 
 VERSION = "0.1"
 
-CJK_SCALE = 0.96
+CJK_SCALE = 0.95
 LINE_HEIGHT = 1.36
 # ghostty draws box drawing itself, with lines as thick as the underline.
 UNDERLINE_THICKNESS = 0.1

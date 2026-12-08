@@ -31,7 +31,7 @@ wenyuan, geist mono and hack are downloaded from their latest github releases in
 ## how the build works
 
 1. cut wenyuan down to its full-width glyphs in the cjk ranges.
-2. make a regular (425) and a bold (700) copy. scale the glyphs to 96% of the latin em, put each one in a double cell, and line up the middle of the cjk em box with the middle of the latin capitals. the result is cached in `build/`.
+2. make a regular (425) and a bold (700) copy. scale the glyphs to 95% of the latin em, put each one in a double cell, and line up the middle of the cjk em box with the middle of the latin capitals. the result is cached in `build/`.
 3. for italics, slant the cjk glyphs to the latin italic angle.
 4. add the cjk glyphs to the latin font, set the line height to 1.36 em around the same middle, make the underline 0.1 em thick, set the fixed-pitch metrics, and rename the font. ghostty draws box drawing itself as thick as the underline, so every font gets the same box lines as berkeley mono.
 
