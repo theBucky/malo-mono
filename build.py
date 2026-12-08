@@ -7,6 +7,7 @@ import math
 import shutil
 import urllib.request
 import zipfile
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -139,15 +140,9 @@ def load_meslo(style: Style) -> TTFont:
     with zipfile.ZipFile(release) as archive:
         font = TTFont(io.BytesIO(archive.read(f"Meslo LG {version}/MesloLGM-{style.slug}.ttf")))
         if style.bold:
-            # meslo bold has no box drawing, so take the upright regular glyphs as meslo italic does.
-            # their hinting calls into the regular font program, so drop it.
+            # meslo bold has no box drawing; regular's upright glyphs share its fpgm and prep.
             regular = TTFont(io.BytesIO(archive.read(f"Meslo LG {version}/MesloLGM-Regular.ttf")))
-            options = subset.Options(hinting=False)
-            options.drop_tables += ["FFTM", "feat", "morx", "prop"]
-            subsetter = subset.Subsetter(options)
-            subsetter.populate(unicodes=BOX_DRAWING)
-            subsetter.subset(regular)
-            merge_glyphs(font, regular)
+            merge_glyphs(font, regular, BOX_DRAWING)
     return font
 
 
@@ -352,11 +347,13 @@ def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
     return font
 
 
-def merge_glyphs(latin: TTFont, source: TTFont) -> None:
+def merge_glyphs(latin: TTFont, source: TTFont, unicodes: Collection[int] | None = None) -> None:
     added = {}
     renamed = {}
     taken = set(latin.getGlyphOrder())
     for codepoint, glyph in sorted(unicode_cmap(source).items()):
+        if unicodes is not None and codepoint not in unicodes:
+            continue
         name = f"uni{codepoint:04X}"
         added[codepoint] = renamed.setdefault(glyph, f"{name}.cjk" if name in taken else name)
     glyph_order = latin.getGlyphOrder() + list(renamed.values())
@@ -368,7 +365,8 @@ def merge_glyphs(latin: TTFont, source: TTFont) -> None:
                 new: round(source["hmtx"][old][0] * ppem / upem) for old, new in renamed.items()
             }
     if "LTSH" in latin:
-        latin["LTSH"].yPels.update(dict.fromkeys(renamed.values(), 1))
+        source_y_pels = source["LTSH"].yPels if "LTSH" in source else {}
+        latin["LTSH"].yPels.update({new: source_y_pels.get(old, 1) for old, new in renamed.items()})
     for old, new in renamed.items():
         latin["glyf"][new] = source["glyf"][old]
         latin["hmtx"][new] = source["hmtx"][old]
