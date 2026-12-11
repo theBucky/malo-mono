@@ -1,12 +1,10 @@
 """Build the Malo fonts: latin monospace glyphs with WenYuan Sans SC CJK glyphs at 2:1 width."""
 
 import argparse
-import importlib
 import io
 import json
 import math
 import shutil
-import sys
 import urllib.request
 import zipfile
 from collections.abc import Collection
@@ -297,49 +295,6 @@ def load_noto_sans_mono(style: Style) -> TTFont:
     return font
 
 
-def load_helix_mono(style: Style) -> TTFont:
-    tag, jb_version = "v1.0", "2.304"
-    archive = download(
-        f"https://github.com/HelixDB/helix-mono/archive/refs/tags/{tag}.zip",
-        f"helix-mono-{tag}.zip",
-    )
-    tools = f"{archive}/helix-mono-{tag.removeprefix('v')}/tools"
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    weight = "Bold" if style.bold else "Regular"
-    upright_path = CACHE / f"helix-mono-{tag}-{weight}.ttf"
-    if not upright_path.exists():
-        jb_weight = "ExtraBold" if style.bold else "Regular"
-        source = download(
-            f"https://raw.githubusercontent.com/JetBrains/JetBrainsMono/v{jb_version}"
-            f"/fonts/ttf/JetBrainsMonoNL-{jb_weight}.ttf",
-            f"JetBrainsMonoNL-v{jb_version}-{jb_weight}.ttf",
-        )
-        corners = importlib.import_module("corners")
-        helix_jb = importlib.import_module("helix_jb")
-        jbedit = importlib.import_module("jbedit")
-        font, original = TTFont(source), TTFont(source)
-        corners.apply(font, helix_jb.CORNER_K)
-        metrics = jbedit.measure(original)
-        metrics["weight"] = weight
-        for edit in jbedit.EDITS:
-            edit(font, original, metrics)
-        jbedit.finalize(font)
-        helix_jb.rename(font, weight)
-        font.save(upright_path)
-    upright = TTFont(upright_path)
-    if not style.italic:
-        return upright
-    font = TTFont(upright_path)
-    importlib.import_module("italic").italicize(font)
-    cmap = unicode_cmap(font)
-    for cp in CELL_ALIGNED:
-        name = cmap[cp]
-        font["glyf"][name] = upright["glyf"][name]
-        font["hmtx"][name] = upright["hmtx"][name]
-    return font
-
-
 FAMILIES = {
     "Malo": load_meslo,
     "Malokeley": load_berkeley_mono,
@@ -347,7 +302,6 @@ FAMILIES = {
     "Malople": load_maple_mono,
     "Maloha": load_hack,
     "Maloto": load_noto_sans_mono,
-    "Malolix": load_helix_mono,
 }
 
 
