@@ -18,7 +18,9 @@ from typing import Self
 from fontTools import subset
 from fontTools.misc.transform import Transform
 from fontTools.pens.cu2quPen import Cu2QuPointPen
-from fontTools.pens.ttGlyphPen import TTGlyphPointPen
+from fontTools.pens.filterPen import DecomposingFilterPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen, TTGlyphPointPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.scaleUpem import scale_upem
@@ -40,6 +42,8 @@ LINE_HEIGHT = 1.36
 UNDERLINE_THICKNESS = 0.1
 
 BOX_DRAWING = range(0x2500, 0x2580)
+POWERLINE_SEPARATORS = range(0xE0B0, 0xE0B4)
+CELL_ALIGNED = (*BOX_DRAWING, *range(0x2580, 0x25A0), *POWERLINE_SEPARATORS)
 CJK_RANGES = (
     (0x2460, 0x24FF),
     (0x2E80, 0x2EFF),
@@ -88,6 +92,18 @@ class Grid:
     cell: int
     midline: float
     slant: float
+
+    @property
+    def line_height(self) -> int:
+        return round(LINE_HEIGHT * self.upem)
+
+    @property
+    def ascent(self) -> int:
+        return round(self.midline + self.line_height / 2)
+
+    @property
+    def descent(self) -> int:
+        return self.ascent - self.line_height
 
     @property
     def shear(self) -> Transform:
@@ -230,6 +246,21 @@ def load_noto_sans_mono(style: Style) -> TTFont:
             io.BytesIO(archive.read("NotoSansMono/unhinted/variable/NotoSansMono[wdth,wght].ttf"))
         )
     pin_axes(font, wght=style.weight if style.bold else 420, wdth=100)
+    if style.italic:
+        font["post"].italicAngle = -11
+    grid = Grid.of(font)
+    berkeley = TTFont(UPSTREAM / f"BerkeleyMono-{'Bold' if style.bold else 'Regular'}.ttf")
+    scale = grid.cell / Grid.of(berkeley).cell
+    # noto sans mono lacks some of these symbols and draws the rest thin, small or two cells wide.
+    symbols = (*map(ord, "฿←↑→↓↔↕↖↗↘↙∏∑∫■▲△▶▷▼▽◀◁◊\ufffd"), *range(0xE0A0, 0xE0A4))
+    draw_glyphs(font, berkeley, symbols, Transform(scale, 0, 0, scale, 0, 0))
+    # berkeley mono draws the powerline separators across its line box.
+    line_box = berkeley["hhea"]
+    line_scale = grid.line_height / (line_box.ascent - line_box.descent)
+    fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
+    draw_glyphs(font, berkeley, POWERLINE_SEPARATORS, fill)
+    names = font["name"]
+    names.setName(f"{names.getDebugName(0)} {berkeley['name'].getDebugName(0)}", 0, 3, 1, 0x409)
     cmap, glyf = unicode_cmap(font), font["glyf"]
     x_glyph, cap_glyph = glyf[cmap[ord("x")]], glyf[cmap[ord("H")]]
     x_mid = (x_glyph.yMin + x_glyph.yMax) / 2
@@ -253,10 +284,7 @@ def load_noto_sans_mono(style: Style) -> TTFont:
         if glyph.isComposite() and any(c.glyphName in shifted for c in glyph.components):
             glyph.recalcBounds(glyf)
     if style.italic:
-        font["post"].italicAngle = -11
-        grid = Grid.of(font)
-        # box drawing and block elements stay upright so cell-aligned borders stay unbroken.
-        upright = frozenset(cmap[cp] for cp in range(0x2500, 0x25A0) if cp in cmap)
+        upright = frozenset(cmap[cp] for cp in CELL_ALIGNED)
         transform_glyphs(font, grid.shear, skip=upright)
         for path in otTraverse.dfs_base_table(font["GPOS"].table):
             anchor = path[-1].value
@@ -304,13 +332,11 @@ def load_helix_mono(style: Style) -> TTFont:
         return upright
     font = TTFont(upright_path)
     importlib.import_module("italic").italicize(font)
-    # keep cell-aligned box drawing, block elements and powerline separators upright.
     cmap = unicode_cmap(font)
-    for cp in (*range(0x2500, 0x25A0), *range(0xE0B0, 0xE0B4)):
-        if cp in cmap:
-            name = cmap[cp]
-            font["glyf"][name] = upright["glyf"][name]
-            font["hmtx"][name] = upright["hmtx"][name]
+    for cp in CELL_ALIGNED:
+        name = cmap[cp]
+        font["glyf"][name] = upright["glyf"][name]
+        font["hmtx"][name] = upright["hmtx"][name]
     return font
 
 
@@ -395,6 +421,30 @@ def cjk_glyphs(weight: int, grid: Grid) -> TTFont:
     return font
 
 
+def draw_glyphs(
+    font: TTFont, source: TTFont, unicodes: Collection[int], transform: Transform
+) -> None:
+    cmap, source_cmap, outlines = unicode_cmap(font), unicode_cmap(source), source.getGlyphSet()
+    added = {cp: f"uni{cp:04X}" for cp in unicodes if cp not in cmap}
+    names = cmap | added
+    glyph_order = font.getGlyphOrder() + list(added.values())
+    glyf, hmtx = font["glyf"], font["hmtx"]
+    for cp in unicodes:
+        outline = outlines[source_cmap[cp]]
+        pen = TTGlyphPen(None)
+        outline.draw(
+            DecomposingFilterPen(TransformPen(pen, transform), outlines, reverseFlipped=True)
+        )
+        glyph = pen.glyph()
+        glyph.recalcBounds(glyf)
+        glyf[names[cp]] = glyph
+        hmtx[names[cp]] = (round(outline.width * transform.xx), glyph.xMin)
+    font.setGlyphOrder(glyph_order)
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap.update(added)
+
+
 def merge_glyphs(latin: TTFont, source: TTFont, unicodes: Collection[int] | None = None) -> None:
     added = {}
     renamed = {}
@@ -427,13 +477,10 @@ def merge_glyphs(latin: TTFont, source: TTFont, unicodes: Collection[int] | None
 
 
 def set_line_height(font: TTFont, grid: Grid) -> None:
-    line_height = round(LINE_HEIGHT * grid.upem)
-    ascent = round(grid.midline + line_height / 2)
-    descent = ascent - line_height
     hhea, os2 = font["hhea"], font["OS/2"]
-    hhea.ascent, hhea.descent, hhea.lineGap = ascent, descent, 0
-    os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = ascent, descent, 0
-    os2.usWinAscent, os2.usWinDescent = ascent, -descent
+    hhea.ascent, hhea.descent, hhea.lineGap = grid.ascent, grid.descent, 0
+    os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = grid.ascent, grid.descent, 0
+    os2.usWinAscent, os2.usWinDescent = grid.ascent, -grid.descent
     if "VDMX" in font:
         del font["VDMX"]
 
