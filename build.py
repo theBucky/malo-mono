@@ -260,23 +260,18 @@ def load_noto_sans_mono(style: Style) -> TTFont:
     names = font["name"]
     names.setName(f"{names.getDebugName(0)} {berkeley['name'].getDebugName(0)}", 0, 3, 1, 0x409)
     cmap, glyf = unicode_cmap(font), font["glyf"]
-    x_glyph, cap_glyph = glyf[cmap[ord("x")]], glyf[cmap[ord("H")]]
-    x_mid = (x_glyph.yMin + x_glyph.yMax) / 2
-    op_mid = (x_mid + (cap_glyph.yMin + cap_glyph.yMax) / 2) / 2
+    x_glyph = glyf[cmap[ord("x")]]
+    op_mid = ((x_glyph.yMin + x_glyph.yMax) / 2 + grid.midline) / 2
     # noto sans mono sets horizontal arrows near the baseline and `-` below `=<>+`.
     shifted = set()
-    for codepoints, target in (
-        (range(0x2190, 0x2200), x_mid),
-        ([ord(c) for c in "-=<>+"], op_mid),
-    ):
-        for cp in codepoints:
-            if cp in cmap:
-                name = cmap[cp]
-                glyph = glyf[name]
-                dy = round(target - (glyph.yMin + glyph.yMax) / 2)
-                glyph.coordinates = GlyphCoordinates([(x, y + dy) for x, y in glyph.coordinates])
-                glyph.recalcBounds(glyf)
-                shifted.add(name)
+    for cp in (*range(0x2190, 0x2200), *map(ord, "-=<>+")):
+        if cp in cmap:
+            name = cmap[cp]
+            glyph = glyf[name]
+            dy = round(op_mid - (glyph.yMin + glyph.yMax) / 2)
+            glyph.coordinates = GlyphCoordinates([(x, y + dy) for x, y in glyph.coordinates])
+            glyph.recalcBounds(glyf)
+            shifted.add(name)
     for name in font.getGlyphOrder():
         glyph = glyf[name]
         if glyph.isComposite() and any(c.glyphName in shifted for c in glyph.components):
