@@ -10,6 +10,12 @@ variants swap the latin glyphs:
 - maloha: [hack](https://github.com/source-foundry/Hack), with the slashed zero from [alt-hack](https://github.com/source-foundry/alt-hack)
 - maloto: [noto sans mono](https://github.com/notofonts/latin-greek-cyrillic), with arrows, triangles and powerline symbols from berkeley mono
 
+## malo note
+
+[malo note](fonts/MaloNote-Regular.ttf) is a proportional handwriting font for english, designed for both 16 px paragraphs and 30 px headings. contextual alternates vary repeated letters in words such as `coffee` and `balloon`.
+
+`uv run note.py` builds the font directly from pen strokes, without the monospace sources.
+
 ## build
 
 ```sh
