@@ -12,16 +12,18 @@ variants swap the latin glyphs:
 
 ## malo note
 
-[malo note](fonts/MaloNote-Regular.ttf) is a proportional handwriting font for english, designed for both 16 px paragraphs and 30 px headings. contextual alternates vary repeated letters in words such as `coffee` and `balloon`.
+[malo note](fonts/MaloNote-Regular.ttf) is a proportional handwriting font for english. contextual alternates vary repeated letters in words such as `coffee` and `balloon`. `uv run note.py` builds this font from pen strokes.
 
-`uv run note.py` builds the font directly from pen strokes, without the monospace sources.
+[malo note mono](specimen.html#malonotemono) pairs the handwriting with wenyuan sans sc. a slashed zero and slab-serif `l` keep code readable. [regular](fonts/MaloNoteMono-Regular.ttf), [italic](fonts/MaloNoteMono-Italic.ttf), [bold](fonts/MaloNoteMono-Bold.ttf) and [bold italic](fonts/MaloNoteMono-BoldItalic.ttf) share the same grid. the italic styles slant latin and cjk by 11 degrees while keeping operators and arrows upright.
+
+both fonts include arrows, math operators, check marks, geometric shapes and the four powerline separators (`u+e0b0` to `u+e0b3`).
 
 ## build
 
 ```sh
 uv sync
 uv run build.py                                # clear build/, then every font and style into fonts/
-uv run build.py --family Maloist               # one font, reusing the cache
+uv run build.py --family MaloNoteMono          # all four styles, reusing the cache
 uv run build.py --family Malo --style Regular  # filters repeat and combine
 uv run build.py --style Bold --clean           # clear build/ first
 ```
@@ -41,7 +43,7 @@ wenyuan, geist mono and hack are downloaded from their latest github releases in
 3. for italics, slant the cjk glyphs to the latin italic angle.
 4. add the cjk glyphs to the latin font, set the line height to 1.36 em around the same middle, make the underline 0.1 em thick, set the fixed-pitch metrics, and rename the font. ghostty draws box drawing itself as thick as the underline, so every font gets the same box lines as berkeley mono.
 
-latin glyphs stay as they ship, apart from the changes below. meslo bold has no box drawing, so malo bold takes those glyphs from meslo regular, the same ones meslo italic uses. geist mono ships as variable fonts with coding ligatures, which draw several characters in one cell, so maloist pins the weight at 420 and 700 and drops the ligatures. maple mono ships as variable fonts, so malople pins the weight at 400 and 700. maloha swaps in the slashed zero from alt-hack. noto sans mono ships as a variable upright font, so maloto pins the weight at 420 and 700 with default width. noto sans mono also lacks `↖↗↘↙∏∑∫฿` and the powerline symbols, draws `←↑→↓↔↕` thin and small, and sets `△▶▷▽◀◁` and the replacement character two cells wide, so maloto takes those and `■▲▼◊` from berkeley mono, scaled to the noto cell, with the powerline separators stretched to the line height. maloto then aligns the arrows and `-=<>+` between the x-height and cap middle, and slants glyphs 11 degrees for italics, keeping box drawing, block elements and powerline separators upright. the em size, cell width, the capital middle and the italic angle all come from the latin font. to change cjk size or line height, edit `CJK_SCALE` or `LINE_HEIGHT` in `build.py` and rebuild with `--clean`.
+latin glyphs stay as they ship, apart from the changes below. meslo bold has no box drawing, so malo bold takes those glyphs from meslo regular, the same ones meslo italic uses. geist mono ships as variable fonts with coding ligatures, which draw several characters in one cell, so maloist pins the weight at 420 and 700 and drops the ligatures. maple mono ships as variable fonts, so malople pins the weight at 400 and 700. maloha swaps in the slashed zero from alt-hack. noto sans mono ships as a variable upright font, so maloto pins the weight at 420 and 700 with default width. noto sans mono also lacks `↖↗↘↙∏∑∫฿` and the powerline symbols, draws `←↑→↓↔↕` thin and small, and sets `△▶▷▽◀◁` and the replacement character two cells wide, so maloto takes those and `■▲▼◊` from berkeley mono, scaled to the noto cell, with the powerline separators stretched to the line height. maloto then aligns the arrows and `-=<>+` between the x-height and cap middle, and slants glyphs 11 degrees for italics, keeping box drawing, block elements and powerline separators upright. the em size, cell width, the capital middle and the italic angle all come from the latin font. to change cjk size or line height, edit `CJK_SCALE` in `build.py` or `LINE_HEIGHT` in `styles.py` and rebuild with `--clean`.
 
 ## licenses
 

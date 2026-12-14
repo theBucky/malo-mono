@@ -3,15 +3,13 @@
 import argparse
 import io
 import json
-import math
 import shutil
 import urllib.request
 import zipfile
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Self
 
 from fontTools import subset
 from fontTools.misc.transform import Transform
@@ -27,15 +25,15 @@ from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
 
+import note
+from styles import STYLES, Grid, Style, unicode_cmap
+
 ROOT = Path(__file__).parent
 UPSTREAM = ROOT / "sources" / "upstream"
 CACHE = ROOT / "build"
 OUTPUT = ROOT / "fonts"
 
-VERSION = "0.1"
-
 CJK_SCALE = 0.95
-LINE_HEIGHT = 1.36
 # ghostty draws box drawing itself, with lines as thick as the underline.
 UNDERLINE_THICKNESS = 0.1
 
@@ -60,65 +58,6 @@ CJK_RANGES = (
 )
 
 
-@dataclass(frozen=True)
-class Style:
-    name: str
-    weight: int
-    cjk_weight: int
-    italic: bool
-
-    @property
-    def bold(self) -> bool:
-        return self.weight >= 700
-
-    @property
-    def slug(self) -> str:
-        return self.name.replace(" ", "")
-
-
-STYLES = (
-    Style("Regular", weight=400, cjk_weight=425, italic=False),
-    Style("Italic", weight=400, cjk_weight=425, italic=True),
-    Style("Bold", weight=700, cjk_weight=700, italic=False),
-    Style("Bold Italic", weight=700, cjk_weight=700, italic=True),
-)
-
-
-@dataclass(frozen=True)
-class Grid:
-    upem: int
-    cell: int
-    midline: float
-    slant: float
-
-    @property
-    def line_height(self) -> int:
-        return round(LINE_HEIGHT * self.upem)
-
-    @property
-    def ascent(self) -> int:
-        return round(self.midline + self.line_height / 2)
-
-    @property
-    def descent(self) -> int:
-        return self.ascent - self.line_height
-
-    @property
-    def shear(self) -> Transform:
-        return Transform(1, 0, self.slant, 1, -self.slant * self.midline, 0)
-
-    @classmethod
-    def of(cls, latin: TTFont) -> Self:
-        cmap = unicode_cmap(latin)
-        cap = latin["glyf"][cmap[ord("H")]]
-        return cls(
-            upem=latin["head"].unitsPerEm,
-            cell=latin["hmtx"][cmap[ord(" ")]][0],
-            midline=(cap.yMin + cap.yMax) / 2,
-            slant=math.tan(math.radians(-latin["post"].italicAngle)),
-        )
-
-
 def download(url: str, name: str) -> Path:
     dest = CACHE / name
     if not dest.exists():
@@ -138,12 +77,6 @@ def fetch_release(repo: str, asset: str) -> Path:
     return download(
         f"https://github.com/{repo}/releases/download/{tag}/{asset.format(tag=tag)}", name
     )
-
-
-def unicode_cmap(font: TTFont) -> dict[int, str]:
-    cmap = font.getBestCmap()
-    assert cmap is not None, "every source font maps unicode"
-    return cmap
 
 
 def load_meslo(style: Style) -> TTFont:
@@ -290,14 +223,26 @@ def load_noto_sans_mono(style: Style) -> TTFont:
     return font
 
 
-FAMILIES = {
-    "Malo": load_meslo,
-    "Malokeley": load_berkeley_mono,
-    "Maloist": load_geist_mono,
-    "Malople": load_maple_mono,
-    "Maloha": load_hack,
-    "Maloto": load_noto_sans_mono,
-}
+@dataclass(frozen=True)
+class Family:
+    name: str
+    load: Callable[[Style], TTFont]
+    version: str = "0.1"
+
+    @property
+    def slug(self) -> str:
+        return self.name.replace(" ", "")
+
+
+FAMILIES = (
+    Family("Malo", load_meslo),
+    Family("Malokeley", load_berkeley_mono),
+    Family("Maloist", load_geist_mono),
+    Family("Malople", load_maple_mono),
+    Family("Maloha", load_hack),
+    Family("Maloto", load_noto_sans_mono),
+    Family("Malo Note Mono", note.build, version="0.300"),
+)
 
 
 def wenyuan_subset() -> Path:
@@ -434,16 +379,16 @@ def set_line_height(font: TTFont, grid: Grid) -> None:
         del font["VDMX"]
 
 
-def rename(font: TTFont, family: str, style: Style, copyright_notice: str) -> None:
-    postscript_name = f"{family}-{style.slug}"
+def rename(font: TTFont, family: Family, style: Style, copyright_notice: str) -> str:
+    postscript_name = f"{family.slug}-{style.slug}"
     name = font["name"]
     values = {
         0: copyright_notice,
-        1: family,
+        1: family.name,
         2: style.name,
-        3: f"{VERSION};{postscript_name}",
-        4: f"{family} {style.name}",
-        5: f"Version {VERSION}",
+        3: f"{family.version};{postscript_name}",
+        4: f"{family.name} {style.name}",
+        5: f"Version {family.version}",
         6: postscript_name,
     }
     # keep the license and the feature names that layout tables point to.
@@ -452,35 +397,39 @@ def rename(font: TTFont, family: str, style: Style, copyright_notice: str) -> No
     ]
     for name_id, value in values.items():
         name.setName(value, name_id, 3, 1, 0x409)
-    font["head"].fontRevision = float(VERSION)
+    font["head"].fontRevision = float(family.version)
 
     os2 = font["OS/2"]
     os2.usWeightClass = style.weight
     regular = not (style.bold or style.italic)
     os2.fsSelection = os2.fsSelection & ~0b1100001 | style.bold << 5 | style.italic | regular << 6
     font["head"].macStyle = style.bold | style.italic << 1
+    return postscript_name
 
 
-def build(family: str, style: Style) -> Path:
-    latin = FAMILIES[family](style)
+def build(family: Family, style: Style) -> Path:
+    latin = family.load(style)
     grid = Grid.of(latin)
     cjk = cjk_glyphs(style.cjk_weight, grid)
-    copyright_notice = f"{latin['name'].getDebugName(0)} {cjk['name'].getDebugName(0)}"
+    copyright_notice = " ".join(
+        notice for font in (latin, cjk) if (notice := font["name"].getDebugName(0))
+    )
     merge_glyphs(latin, cjk)
     set_line_height(latin, grid)
     latin["post"].underlineThickness = round(UNDERLINE_THICKNESS * grid.upem)
     latin["post"].isFixedPitch = 1
     latin["OS/2"].xAvgCharWidth = grid.cell
-    rename(latin, family, style, copyright_notice)
+    postscript_name = rename(latin, family, style, copyright_notice)
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    output = OUTPUT / f"{latin['name'].getDebugName(6)}.ttf"
+    output = OUTPUT / f"{postscript_name}.ttf"
     latin.save(output)
     return output
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--family", action="append", choices=FAMILIES)
+    families = {family.slug: family for family in FAMILIES}
+    parser.add_argument("--family", action="append", choices=families)
     parser.add_argument("--style", action="append", choices=[s.name for s in STYLES])
     parser.add_argument(
         "--clean",
@@ -490,10 +439,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.clean or not (args.family or args.style):
         shutil.rmtree(CACHE, ignore_errors=True)
-    for family in args.family or FAMILIES:
+    for family in args.family or families:
         for style in STYLES:
             if not args.style or style.name in args.style:
-                print(f"built {build(family, style)}")
+                print(f"built {build(families[family], style)}")
 
 
 if __name__ == "__main__":
