@@ -14,7 +14,7 @@
 
 ## handwriting
 
-[malo note](fonts/MaloNote/MaloNote-Regular.ttf) is a proportional english text face. contextual alternates vary repeated letters in words such as `coffee` and `balloon`.
+malo note is a proportional english text face in [regular](fonts/MaloNote/MaloNote-Regular.ttf) and [bold](fonts/MaloNote/MaloNote-Bold.ttf). contextual alternates vary repeated letters in words such as `coffee` and `balloon`.
 
 malo note mono comes in [regular](fonts/MaloNoteMono/MaloNoteMono-Regular.ttf), [italic](fonts/MaloNoteMono/MaloNoteMono-Italic.ttf), [bold](fonts/MaloNoteMono/MaloNoteMono-Bold.ttf) and [bold italic](fonts/MaloNoteMono/MaloNoteMono-BoldItalic.ttf). italics slant letters and cjk by 11 degrees but keep arrows and operators upright. box drawings retain a small gap between rows. block elements fill the line height.
 
@@ -34,7 +34,7 @@ uv run -m malo.build --style Bold --clean
 uv run -m specimens.compare
 ```
 
-`malo.note` builds the proportional face. `malo.build` builds the monospace families. both filters repeat and combine. an unfiltered run or `--clean` clears only `build/cache/`, leaving local specimens, proofing files and packages intact.
+`malo.note` builds both proportional weights. `malo.build` builds the monospace families. both filters repeat and combine. an unfiltered run or `--clean` clears only `build/cache/`, leaving local specimens, proofing files and packages intact.
 
 local inputs in `sources/upstream/`:
 

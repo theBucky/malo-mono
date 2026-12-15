@@ -34,6 +34,13 @@ class Style:
     def cjk_weight(self) -> int:
         return 700 if self.bold else 425
 
+    def apply(self, font: TTFont) -> None:
+        os2 = font["OS/2"]
+        os2.usWeightClass = self.weight
+        regular = not (self.bold or self.italic)
+        os2.fsSelection = os2.fsSelection & ~0b1100001 | self.bold << 5 | self.italic | regular << 6
+        font["head"].macStyle = self.bold | self.italic << 1
+
 
 STYLES = (Style(), Style(italic=True), Style(bold=True), Style(bold=True, italic=True))
 

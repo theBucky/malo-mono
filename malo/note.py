@@ -12,13 +12,12 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
 from sources.note import mono
-from sources.note.strokes import ACCENTS, ALTERNATES, NOTDEF, STROKES, Drawing
+from sources.note.strokes import ACCENTS, ALTERNATES, BOLD, NOTDEF, STROKES, Drawing
 from sources.note.symbols import ink, path_from, separators, symbols
 
 from .files import NOTE
 from .styles import ITALIC_ANGLE, Grid, Style
 
-PEN_WIDTH = 82
 X_SCALE = 17.5
 Y_SCALE = 18
 SIDE_SPACE = 14
@@ -33,18 +32,28 @@ def glyph(path: pathops.Path) -> Glyph:
     return pen.glyph()
 
 
-def outline(drawing: Drawing) -> tuple[Glyph, int]:
+def outline(
+    drawing: Drawing, pen_width: int, mark: pathops.Path | None = None
+) -> tuple[Glyph, int]:
     left, strokes, right = drawing
-    path = ink(path_from(strokes).transform(X_SCALE, 0, 0, Y_SCALE), PEN_WIDTH)
+    path = ink(path_from(strokes).transform(X_SCALE, 0, 0, Y_SCALE), pen_width)
+    if mark is not None:
+        path.addPath(mark)
     path = path.transform(translateX=left * X_SCALE + SIDE_SPACE - path.bounds[0])
     return glyph(path), round(path.bounds[2] + right * X_SCALE + SIDE_SPACE)
 
 
-def text_outlines() -> dict[str, tuple[Glyph, int]]:
-    outlines = {char: outline(drawing) for char, drawing in STROKES.items()}
+def text_outlines(style: Style, pen_width: int) -> dict[str, tuple[Glyph, int]]:
+    strokes = STROKES | BOLD if style.bold else STROKES
+    outlines = {char: outline(drawing, pen_width) for char, drawing in strokes.items()}
     for char, (base, accent) in ACCENTS.items():
-        left, strokes, right = STROKES[base]
-        outlines[char] = outline((left, f"{strokes} {accent}", right))
+        if style.bold and char not in "çÇ":
+            lift = 60 if base.islower() else 0
+            mark = path_from(accent).transform(X_SCALE, 0, 0, Y_SCALE, 0, lift)
+            outlines[char] = outline(strokes[base], pen_width, ink(mark, 88))
+        else:
+            left, drawing, right = strokes[base]
+            outlines[char] = outline((left, f"{drawing} {accent}", right), pen_width)
     return outlines
 
 
@@ -156,20 +165,20 @@ def features() -> str:
     """
 
 
-def build(style: Style | None = None) -> TTFont:
+def build(style: Style, *, monospace: bool) -> TTFont:
     outlines: dict[str, tuple[Glyph, int]] = {}
-    if style is None:
+    if not monospace:
         grid = None
-        pen_width, angle = PEN_WIDTH, 0
+        pen_width = 116 if style.bold else 82
+        angle = 0
         ascent, descent = 1020, -430
         x_height, cap_height, axis = 560, 790, 270
         strike, underline = 270, -125
         space = round(19 * X_SCALE) + 2 * SIDE_SPACE
-        outlines[".notdef"] = outline(NOTDEF)
+        outlines[".notdef"] = outline(NOTDEF, pen_width)
         for letter, name in VARIANTS.items():
-            outlines[name] = outline(ALTERNATES[letter])
-        characters = text_outlines()
-        signs = symbols(pen_width, bold=False)
+            outlines[name] = outline(ALTERNATES[letter], pen_width)
+        characters = text_outlines(style, pen_width)
     else:
         pen_width = 111 if style.bold else 77
         angle = ITALIC_ANGLE if style.italic else 0
@@ -182,7 +191,9 @@ def build(style: Style | None = None) -> TTFont:
         characters = {
             char: (glyph(path), CELL) for char, path in mono_paths(style, grid, pen_width).items()
         }
-        signs = symbols(pen_width, bold=style.bold)
+
+    signs = symbols(pen_width, bold=style.bold)
+    if monospace:
         signs["◀"] = signs["▶"].transform(-1, 0, 0, -1)
         signs["◁"] = signs["▷"].transform(-1, 0, 0, -1)
         signs["△"] = signs["▷"].transform(0, 1, -1, 0)
@@ -234,7 +245,8 @@ def build(style: Style | None = None) -> TTFont:
     )
     if grid is None:
         builder.font["head"].fontRevision = float(NOTE.version)
-        builder.setupNameTable(NOTE.names(Style()))
+        builder.setupNameTable(NOTE.names(style))
+        style.apply(builder.font)
         builder.addOpenTypeFeatures(features())
     else:
         builder.setupNameTable({})
@@ -245,4 +257,5 @@ def build(style: Style | None = None) -> TTFont:
 
 
 if __name__ == "__main__":
-    NOTE.save(build(), Style())
+    for style in (Style(), Style(bold=True)):
+        NOTE.save(build(style, monospace=False), style)

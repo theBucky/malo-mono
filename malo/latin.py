@@ -131,7 +131,7 @@ def add_berkeley_symbols(
 
 
 def load_note_mono(style: Style) -> TTFont:
-    font = note.build(style)
+    font = note.build(style, monospace=True)
     symbols = (
         *map(ord, "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"),
         *map(ord, "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd"),

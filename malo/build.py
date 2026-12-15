@@ -49,12 +49,7 @@ def set_identity(font: TTFont, family: Family, style: Style, copyright_notice: s
     for name_id, value in family.names(style).items():
         name.setName(value, name_id, 3, 1, 0x409)
     font["head"].fontRevision = float(family.version)
-
-    os2 = font["OS/2"]
-    os2.usWeightClass = style.weight
-    regular = not (style.bold or style.italic)
-    os2.fsSelection = os2.fsSelection & ~0b1100001 | style.bold << 5 | style.italic | regular << 6
-    font["head"].macStyle = style.bold | style.italic << 1
+    style.apply(font)
 
 
 def build(family: Family, style: Style) -> Path:
