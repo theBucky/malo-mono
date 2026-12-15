@@ -2,6 +2,7 @@ import json
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from fontTools.ttLib import TTFont
 
@@ -47,8 +48,11 @@ NOTE = Family("Malo Note", "1.400")
 NOTE_MONO = Family("Malo Note Mono", "0.511")
 
 
-def berkeley_path(style: Style) -> Path:
-    variant = style.name.replace("Italic", "Oblique").replace(" ", "-")
+def berkeley_path(style: Style, *, bold_variant: Literal["Bold", "ExtraBold"] = "Bold") -> Path:
+    if style.bold:
+        variant = f"{bold_variant}-Oblique" if style.italic else bold_variant
+    else:
+        variant = "Oblique" if style.italic else "Regular"
     return UPSTREAM / f"BerkeleyMono-{variant}.ttf"
 
 

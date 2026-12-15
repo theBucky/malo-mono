@@ -5,7 +5,7 @@
 | family | latin source | adjustments |
 | --- | --- | --- |
 | malo | [meslo lg m](https://github.com/andreberg/Meslo-Font) | bold uses the regular box drawings |
-| malokeley | [berkeley mono](https://usgraphics.com/products/berkeley-mono) | original latin glyphs |
+| malokeley | [berkeley mono](https://usgraphics.com/products/berkeley-mono) | extra bold for bold and bold italic |
 | maloist | [geist mono](https://github.com/vercel/geist-font) | weights 420 and 700, coding ligatures removed |
 | malople | [maple mono nl](https://github.com/subframe7536/maple-font) | weights 400 and 700, no ligatures |
 | maloha | [hack](https://github.com/source-foundry/Hack) | slashed zero from [alt-hack](https://github.com/source-foundry/alt-hack) |
@@ -39,7 +39,8 @@ uv run -m specimens.compare
 
 local inputs in `sources/upstream/`:
 
-- malokeley and the comparison specimen: `BerkeleyMono-Regular.ttf`, `BerkeleyMono-Oblique.ttf`, `BerkeleyMono-Bold.ttf` and `BerkeleyMono-Bold-Oblique.ttf`. maloto and malo note mono need only the two upright files.
+- malokeley: `BerkeleyMono-Regular.ttf`, `BerkeleyMono-Oblique.ttf`, `BerkeleyMono-ExtraBold.ttf` and `BerkeleyMono-ExtraBold-Oblique.ttf`.
+- maloto and malo note mono: `BerkeleyMono-Regular.ttf` and `BerkeleyMono-Bold.ttf`. the comparison specimen also needs `BerkeleyMono-Oblique.ttf` and `BerkeleyMono-Bold-Oblique.ttf`.
 - malople: `MapleMonoNL[wght].ttf` and `MapleMonoNL-Italic[wght].ttf`.
 
 the build downloads the latest wenyuan, geist mono and hack releases. meslo lg m (`v1.2.1`), noto sans mono (`NotoSansMono-v2.014`), openmono nerd (`v1.002`) and the alt-hack zero use pinned versions.

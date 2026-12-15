@@ -46,8 +46,8 @@ def load_meslo(style: Style) -> TTFont:
     return font
 
 
-def load_berkeley_mono(style: Style) -> TTFont:
-    return TTFont(berkeley_path(style))
+def load_malokeley(style: Style) -> TTFont:
+    return TTFont(berkeley_path(style, bold_variant="ExtraBold"))
 
 
 def pin_axes(font: TTFont, **axes: float) -> None:
@@ -171,7 +171,7 @@ def copyright_notice(*fonts: TTFont) -> str:
 def add_berkeley_symbols(
     font: TTFont, style: Style, grid: Grid, cells: range, symbols: Collection[int]
 ) -> None:
-    source = load_berkeley_mono(Style(bold=style.bold))
+    source = TTFont(berkeley_path(Style(bold=style.bold)))
     scale = grid.cell / Grid.of(source).cell
     draw_glyphs(font, source, symbols, Transform(scale, 0, 0, scale, 0, 0))
     line_box = source["hhea"]
