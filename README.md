@@ -1,6 +1,6 @@
 # malo
 
-[fonts](fonts/) contains installable ttf files grouped by family. the seven monospace families pair a latin design with [wenyuan sans sc](https://github.com/takushun-wu/WenYuanFonts). each cjk character occupies two latin cells. the [specimen](specimens/index.html) shows mixed text, code and tables in four styles.
+[fonts](fonts/) contains installable ttf files grouped by family. the monospace families pair a latin design with [wenyuan sans sc](https://github.com/takushun-wu/WenYuanFonts). each cjk character occupies two latin cells. the [specimen](specimens/index.html) shows mixed text, code and tables in four styles.
 
 | family | latin source | adjustments |
 | --- | --- | --- |
@@ -10,6 +10,7 @@
 | malople | [maple mono nl](https://github.com/subframe7536/maple-font) | weights 400 and 700, no ligatures |
 | maloha | [hack](https://github.com/source-foundry/Hack) | slashed zero from [alt-hack](https://github.com/source-foundry/alt-hack) |
 | maloto | [noto sans mono](https://github.com/notofonts/latin-greek-cyrillic) | weights 420 and 700, operators aligned with arrows, selected symbols from berkeley mono |
+| malopen | [openmono nerd](https://github.com/anomalyco/openmono) | slashed zero from `cv01`, ligatures removed |
 | [malo note mono](specimens/index.html#malonotemono) | malo note | slashed zero, slab-serif `l`, box drawings and blocks from berkeley mono |
 
 ## handwriting
@@ -41,7 +42,7 @@ local inputs in `sources/upstream/`:
 - malokeley and the comparison specimen: `BerkeleyMono-Regular.ttf`, `BerkeleyMono-Oblique.ttf`, `BerkeleyMono-Bold.ttf` and `BerkeleyMono-Bold-Oblique.ttf`. maloto and malo note mono need only the two upright files.
 - malople: `MapleMonoNL[wght].ttf` and `MapleMonoNL-Italic[wght].ttf`.
 
-the build downloads the latest wenyuan, geist mono and hack releases. meslo lg m (`v1.2.1`), noto sans mono (`NotoSansMono-v2.014`) and the alt-hack zero use pinned versions.
+the build downloads the latest wenyuan, geist mono and hack releases. meslo lg m (`v1.2.1`), noto sans mono (`NotoSansMono-v2.014`), openmono nerd (`v1.002`) and the alt-hack zero use pinned versions.
 
 [specimens](specimens/) contains the preview and comparison template. `specimens.compare` reads all four local berkeley mono and malo note mono pairs and writes `build/specimens/note-specimen.html`. search by character or code point, or filter for missing characters, symbols and double-width text.
 
@@ -55,4 +56,4 @@ to change the proportions, adjust `CJK_SCALE` in `malo/cjk.py` or `LINE_HEIGHT` 
 
 ## licenses
 
-meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics, so malokeley, maloto and malo note mono, which carry its glyphs, can't be shared. geist mono, maple mono and noto sans mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
+meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics, so malokeley, maloto and malo note mono, which carry its glyphs, can't be shared. geist mono, maple mono, noto sans mono and openmono use the sil open font license 1.1 without reserved font names. the icons in openmono nerd keep the licenses of their icon sets, listed in its [icon notes](https://github.com/anomalyco/openmono/blob/v1.002/fonts/OpenMonoNerd/NERD-FONTS.md). hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.

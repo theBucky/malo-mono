@@ -56,20 +56,14 @@ def pin_axes(font: TTFont, **axes: float) -> None:
     font["name"].removeUnusedNames(font)
 
 
-def load_geist_mono(style: Style) -> TTFont:
-    release = fetch_release("vercel/geist-font", "geist-font-{tag}.zip")
-    variant = "-Italic" if style.italic else ""
-    with zipfile.ZipFile(release) as archive:
-        font = archived_font(archive, f"geist-font/GeistMono/variable/GeistMono{variant}[wght].ttf")
-    pin_axes(font, wght=style.weight if style.bold else 420)
-    # coding ligatures in ss11 draw several characters in one cell.
+def drop_features(font: TTFont, dropped: set[str]) -> None:
     features = {
         record.FeatureTag
         for table in ("GSUB", "GPOS")
         for record in font[table].table.FeatureList.FeatureRecord
     }
     options = subset.Options(
-        layout_features=sorted(features - {"ss11"}),
+        layout_features=sorted(features - dropped),
         name_IDs=["*"],
         glyph_names=True,
         notdef_outline=True,
@@ -78,6 +72,16 @@ def load_geist_mono(style: Style) -> TTFont:
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=unicode_cmap(font))
     subsetter.subset(font)
+
+
+def load_geist_mono(style: Style) -> TTFont:
+    release = fetch_release("vercel/geist-font", "geist-font-{tag}.zip")
+    variant = "-Italic" if style.italic else ""
+    with zipfile.ZipFile(release) as archive:
+        font = archived_font(archive, f"geist-font/GeistMono/variable/GeistMono{variant}[wght].ttf")
+    pin_axes(font, wght=style.weight if style.bold else 420)
+    # coding ligatures in ss11 draw several characters in one cell.
+    drop_features(font, {"ss11"})
     return font
 
 
@@ -85,6 +89,29 @@ def load_maple_mono(style: Style) -> TTFont:
     variant = "-Italic" if style.italic else ""
     font = TTFont(UPSTREAM / f"MapleMonoNL{variant}[wght].ttf")
     pin_axes(font, wght=style.weight)
+    return font
+
+
+def load_openmono(style: Style) -> TTFont:
+    version = "v1.002"
+    font = TTFont(
+        download(
+            f"https://github.com/anomalyco/openmono/raw/{version}"
+            f"/fonts/OpenMonoNerd/ttf/OpenMonoNerd-{style.slug}.ttf",
+            f"OpenMonoNerd-{version}-{style.slug}.ttf",
+        )
+    )
+    gsub, glyf, hmtx = font["GSUB"].table, font["glyf"], font["hmtx"]
+    lookups: dict[str, set[int]] = {}
+    for record in gsub.FeatureList.FeatureRecord:
+        lookups.setdefault(record.FeatureTag, set()).update(record.Feature.LookupListIndex)
+    # cv01 is the zero with a tall slash.
+    for index in lookups["cv01"]:
+        for subtable in gsub.LookupList.Lookup[index].SubTable:
+            for default, alternate in subtable.mapping.items():
+                glyf[default], hmtx[default] = glyf[alternate], hmtx[alternate]
+    # the ligature sets for each programming language reuse lookups of calt.
+    drop_features(font, {"cv01"} | {tag for tag, used in lookups.items() if used & lookups["calt"]})
     return font
 
 
