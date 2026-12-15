@@ -1,6 +1,7 @@
 import io
 import zipfile
 from collections.abc import Collection
+from itertools import pairwise
 from types import SimpleNamespace
 
 from fontTools import subset
@@ -112,7 +113,30 @@ def load_openmono(style: Style) -> TTFont:
                 glyf[default], hmtx[default] = glyf[alternate], hmtx[alternate]
     # the ligature sets for each programming language reuse lookups of calt.
     drop_features(font, {"cv01"} | {tag for tag, used in lookups.items() if used & lookups["calt"]})
+    scale_tittles(font, 0.8)
     return font
+
+
+def scale_tittles(font: TTFont, scale: float) -> None:
+    cmap, glyf = unicode_cmap(font), font["glyf"]
+    dotted = {cmap[ord(letter)] for letter in "ijįɨɉʝϳіјḭịĳᶖ"}
+    # turkic text and the wide forms substitute copies of these letters.
+    for lookup in font["GSUB"].table.LookupList.Lookup:
+        if lookup.LookupType == 1:
+            for subtable in lookup.SubTable:
+                dotted |= {subtable.mapping[name] for name in dotted & subtable.mapping.keys()}
+    x_height = font["OS/2"].sxHeight
+    for name in dotted:
+        glyph = glyf[name]
+        for start, stop in pairwise([0, *(end + 1 for end in glyph.endPtsOfContours)]):
+            xs, ys = zip(*glyph.coordinates[start:stop])
+            if min(ys) > x_height:
+                cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                glyph.coordinates[start:stop] = [
+                    (round(cx + (x - cx) * scale), round(cy + (y - cy) * scale))
+                    for x, y in zip(xs, ys)
+                ]
+        glyph.recalcBounds(glyf)
 
 
 def load_hack(style: Style) -> TTFont:

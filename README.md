@@ -10,7 +10,7 @@
 | malople | [maple mono nl](https://github.com/subframe7536/maple-font) | weights 400 and 700, no ligatures |
 | maloha | [hack](https://github.com/source-foundry/Hack) | slashed zero from [alt-hack](https://github.com/source-foundry/alt-hack) |
 | maloto | [noto sans mono](https://github.com/notofonts/latin-greek-cyrillic) | weights 420 and 700, operators aligned with arrows, selected symbols from berkeley mono |
-| malopen | [openmono nerd](https://github.com/anomalyco/openmono) | slashed zero from `cv01`, ligatures removed |
+| malopen | [openmono nerd](https://github.com/anomalyco/openmono) | slashed zero from `cv01`, dots on `i` and `j` at 80%, ligatures removed |
 | [malo note mono](specimens/index.html#malonotemono) | malo note | slashed zero, slab-serif `l`, box drawings and blocks from berkeley mono |
 
 ## handwriting
