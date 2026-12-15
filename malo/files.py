@@ -44,7 +44,7 @@ class Family:
 
 
 NOTE = Family("Malo Note", "1.400")
-NOTE_MONO = Family("Malo Note Mono", "0.510")
+NOTE_MONO = Family("Malo Note Mono", "0.511")
 
 
 def berkeley_path(style: Style) -> Path:
