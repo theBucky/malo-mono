@@ -58,20 +58,29 @@ def text_outlines(style: Style, pen_width: int) -> dict[str, tuple[Glyph, int]]:
 
 
 def mono_outline(char: str, strokes: str, pen_width: int, slant: float) -> pathops.Path:
-    path = path_from(strokes)
-    width = path.bounds[2] - path.bounds[0]
-    span = mono.STROKE_SPANS.get(char, min(451, X_SCALE * width))
-    scale = span / width if width else X_SCALE
-    shear = slant if char.isalnum() or char in "()[]{}&$" else 0
-    path = path.transform(scale, 0, shear * MONO_Y_SCALE, MONO_Y_SCALE)
-    width = path.bounds[2] - path.bounds[0]
-    limit = CELL - pen_width - 44
-    if shear and width > limit:
-        path = path.transform(limit / width, 0, 0, 1)
+    drawing = path_from(strokes)
+    left, bottom, right, top = drawing.bounds
+    source_width = right - left
+    span = mono.STROKE_SPANS.get(char, min(451, X_SCALE * source_width))
+    scale = span / source_width if source_width else X_SCALE
+    shear = slant * MONO_Y_SCALE if char.isalnum() or char in "()[]{}&$" else 0
+    path = drawing.transform(scale, 0, shear, MONO_Y_SCALE)
+
+    if shear:
+        left, _, right, _ = path.bounds
+        width = right - left
+        limit = CELL - pen_width - 44
+        if width > limit and char.isalpha():
+            overhang = shear * (top - bottom)
+            scale *= (limit - overhang) / (width - overhang)
+            path = drawing.transform(scale, 0, shear, MONO_Y_SCALE)
+        elif width > limit:
+            path = path.transform(limit / width, 0, 0, 1)
+
     path = ink(path, pen_width)
+    left, _, right, _ = path.bounds
     center = mono.CENTERS.get(char, CELL / 2)
-    shift = center - (path.bounds[0] + path.bounds[2]) / 2
-    return path.transform(translateX=shift)
+    return path.transform(translateX=center - (left + right) / 2)
 
 
 def mono_paths(style: Style, grid: Grid, pen_width: int) -> dict[str, pathops.Path]:
@@ -180,7 +189,7 @@ def build(style: Style, *, monospace: bool) -> TTFont:
             outlines[name] = outline(ALTERNATES[letter], pen_width)
         characters = text_outlines(style, pen_width)
     else:
-        pen_width = 111 if style.bold else 77
+        pen_width = 111 if style.bold else 80
         angle = ITALIC_ANGLE if style.italic else 0
         grid = Grid(1000, CELL, 21 * MONO_Y_SCALE, math.tan(math.radians(angle)))
         ascent, descent = grid.ascent, grid.descent
