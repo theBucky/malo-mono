@@ -1,12 +1,14 @@
-# local dev
+# local tools
 .agents
 .claude
 .codex
 .mcp.json
-refs
+.DS_Store
+.venv/
+.ruff_cache/
+__pycache__/
 
-# build
-.venv
-__pycache__
-build/
-sources/upstream/
+# local inputs and generated artifacts
+/refs/
+/sources/upstream/
+/build/

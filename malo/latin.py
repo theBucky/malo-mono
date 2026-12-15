@@ -1,0 +1,191 @@
+import io
+import zipfile
+from collections.abc import Collection
+from types import SimpleNamespace
+
+from fontTools import subset
+from fontTools.misc.transform import Transform
+from fontTools.pens.cu2quPen import Cu2QuPointPen
+from fontTools.pens.ttGlyphPen import TTGlyphPointPen
+from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables import otTables, otTraverse
+from fontTools.ufoLib.glifLib import readGlyphFromString
+from fontTools.varLib import instancer
+
+from . import note
+from .files import UPSTREAM, berkeley_path, download, fetch_release
+from .glyphs import draw_glyphs, merge_glyphs, transform_glyphs, unicode_cmap
+from .styles import ITALIC_ANGLE, Grid, Style
+
+BOX_DRAWING = range(0x2500, 0x2580)
+BLOCK_ELEMENTS = range(0x2580, 0x25A0)
+POWERLINE_SEPARATORS = range(0xE0B0, 0xE0B4)
+POWERLINE_SYMBOLS = range(0xE0A0, 0xE0A4)
+CELL_ALIGNED = (*BOX_DRAWING, *BLOCK_ELEMENTS, *POWERLINE_SEPARATORS)
+
+
+def archived_font(archive: zipfile.ZipFile, member: str) -> TTFont:
+    return TTFont(io.BytesIO(archive.read(member)))
+
+
+def load_meslo(style: Style) -> TTFont:
+    version = "v1.2.1"
+    release = download(
+        f"https://github.com/andreberg/Meslo-Font/raw/{version}"
+        f"/dist/{version}/Meslo%20LG%20{version}.zip",
+        f"meslo-lg-{version}.zip",
+    )
+    prefix = f"Meslo LG {version}/MesloLGM-"
+    with zipfile.ZipFile(release) as archive:
+        font = archived_font(archive, f"{prefix}{style.slug}.ttf")
+        if style.bold:
+            # meslo bold has no box drawing; regular's upright glyphs share its fpgm and prep.
+            regular = archived_font(archive, f"{prefix}Regular.ttf")
+            merge_glyphs(font, regular, BOX_DRAWING)
+    return font
+
+
+def load_berkeley_mono(style: Style) -> TTFont:
+    return TTFont(berkeley_path(style))
+
+
+def pin_axes(font: TTFont, **axes: float) -> None:
+    instancer.instantiateVariableFont(font, axes, inplace=True)
+    # the instancer leaves an incomplete STAT table on pinned axes.
+    del font["STAT"]
+    font["name"].removeUnusedNames(font)
+
+
+def load_geist_mono(style: Style) -> TTFont:
+    release = fetch_release("vercel/geist-font", "geist-font-{tag}.zip")
+    variant = "-Italic" if style.italic else ""
+    with zipfile.ZipFile(release) as archive:
+        font = archived_font(archive, f"geist-font/GeistMono/variable/GeistMono{variant}[wght].ttf")
+    pin_axes(font, wght=style.weight if style.bold else 420)
+    # coding ligatures in ss11 draw several characters in one cell.
+    features = {
+        record.FeatureTag
+        for table in ("GSUB", "GPOS")
+        for record in font[table].table.FeatureList.FeatureRecord
+    }
+    options = subset.Options(
+        layout_features=sorted(features - {"ss11"}),
+        name_IDs=["*"],
+        glyph_names=True,
+        notdef_outline=True,
+        passthrough_tables=True,
+    )
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=unicode_cmap(font))
+    subsetter.subset(font)
+    return font
+
+
+def load_maple_mono(style: Style) -> TTFont:
+    variant = "-Italic" if style.italic else ""
+    font = TTFont(UPSTREAM / f"MapleMonoNL{variant}[wght].ttf")
+    pin_axes(font, wght=style.weight)
+    return font
+
+
+def load_hack(style: Style) -> TTFont:
+    release = fetch_release("source-foundry/Hack", "Hack-{tag}-ttf.zip")
+    with zipfile.ZipFile(release) as archive:
+        font = archived_font(archive, f"ttf/Hack-{style.slug}.ttf")
+    commit = "9fab7328cfc208046cb7f3d713ec97a724d8219a"
+    designs = download(
+        f"https://github.com/source-foundry/alt-hack/archive/{commit}.zip",
+        f"alt-hack-{commit}.zip",
+    )
+    with zipfile.ZipFile(designs) as archive:
+        glif = archive.read(
+            f"alt-hack-{commit}/glyphs/u0030-forwardslash/{style.slug.lower()}/zero.glif"
+        )
+    source = SimpleNamespace()
+    pen = TTGlyphPointPen(None)
+    readGlyphFromString(glif, source, Cu2QuPointPen(pen, max_err=1))
+    glyph = pen.glyph()
+    glyf = font["glyf"]
+    glyph.recalcBounds(glyf)
+    name = unicode_cmap(font)[ord("0")]
+    glyf[name] = glyph
+    font["hmtx"][name] = (source.width, glyph.xMin)
+    return font
+
+
+def copyright_notice(*fonts: TTFont) -> str:
+    return " ".join(text for font in fonts if (text := font["name"].getDebugName(0)))
+
+
+def add_berkeley_symbols(
+    font: TTFont, style: Style, grid: Grid, cells: range, symbols: Collection[int]
+) -> None:
+    source = load_berkeley_mono(Style(bold=style.bold))
+    scale = grid.cell / Grid.of(source).cell
+    draw_glyphs(font, source, symbols, Transform(scale, 0, 0, scale, 0, 0))
+    line_box = source["hhea"]
+    line_scale = grid.line_height / (line_box.ascent - line_box.descent)
+    fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
+    draw_glyphs(font, source, cells, fill)
+    font["name"].setName(copyright_notice(font, source), 0, 3, 1, 0x409)
+
+
+def load_note_mono(style: Style) -> TTFont:
+    font = note.build(style)
+    symbols = (
+        *map(ord, "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"),
+        *map(ord, "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd"),
+        *POWERLINE_SYMBOLS,
+    )
+    add_berkeley_symbols(font, style, Grid.of(font), BLOCK_ELEMENTS, symbols)
+    return font
+
+
+def load_noto_sans_mono(style: Style) -> TTFont:
+    tag = "NotoSansMono-v2.014"
+    release = download(
+        f"https://github.com/notofonts/latin-greek-cyrillic/releases/download/{tag}/{tag}.zip",
+        f"{tag}.zip",
+    )
+    with zipfile.ZipFile(release) as archive:
+        font = archived_font(archive, "NotoSansMono/unhinted/variable/NotoSansMono[wdth,wght].ttf")
+    pin_axes(font, wght=style.weight if style.bold else 420, wdth=100)
+    if style.italic:
+        font["post"].italicAngle = -ITALIC_ANGLE
+    grid = Grid.of(font)
+    symbols = (*map(ord, "฿←↑→↓↔↕↖↗↘↙∏∑∫■▲△▶▷▼▽◀◁◊\ufffd"), *POWERLINE_SYMBOLS)
+    add_berkeley_symbols(font, style, grid, POWERLINE_SEPARATORS, symbols)
+    align_noto_operators(font, grid)
+    if style.italic:
+        slant_noto(font, grid)
+    return font
+
+
+def align_noto_operators(font: TTFont, grid: Grid) -> None:
+    cmap, glyf = unicode_cmap(font), font["glyf"]
+    x_glyph = glyf[cmap[ord("x")]]
+    op_mid = ((x_glyph.yMin + x_glyph.yMax) / 2 + grid.midline) / 2
+    # noto sans mono sets horizontal arrows near the baseline and `-` below `=<>+`.
+    shifted = {cmap[cp] for cp in (*range(0x2190, 0x2200), *map(ord, "-=<>+")) if cp in cmap}
+    for name in shifted:
+        glyph = glyf[name]
+        dy = round(op_mid - (glyph.yMin + glyph.yMax) / 2)
+        glyph.coordinates.translate((0, dy))
+        glyph.recalcBounds(glyf)
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        if glyph.isComposite() and any(c.glyphName in shifted for c in glyph.components):
+            glyph.recalcBounds(glyf)
+
+
+def slant_noto(font: TTFont, grid: Grid) -> None:
+    cmap = unicode_cmap(font)
+    upright = frozenset(cmap[cp] for cp in CELL_ALIGNED)
+    shear = grid.shear
+    transform_glyphs(font, shear, skip=upright)
+    for path in otTraverse.dfs_base_table(font["GPOS"].table):
+        anchor = path[-1].value
+        if isinstance(anchor, otTables.Anchor):
+            x, _ = shear.transformPoint((anchor.XCoordinate, anchor.YCoordinate))
+            anchor.XCoordinate = round(x)
+    grid.set_caret(font)

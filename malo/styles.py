@@ -5,7 +5,10 @@ from typing import Self
 from fontTools.misc.transform import Transform
 from fontTools.ttLib import TTFont
 
+from .glyphs import unicode_cmap
+
 LINE_HEIGHT = 1.36
+ITALIC_ANGLE = 11
 
 
 @dataclass(frozen=True)
@@ -35,12 +38,6 @@ class Style:
 STYLES = (Style(), Style(italic=True), Style(bold=True), Style(bold=True, italic=True))
 
 
-def unicode_cmap(font: TTFont) -> dict[int, str]:
-    cmap = font.getBestCmap()
-    assert cmap is not None, "every source font maps unicode"
-    return cmap
-
-
 @dataclass(frozen=True)
 class Grid:
     upem: int
@@ -63,6 +60,10 @@ class Grid:
     @property
     def shear(self) -> Transform:
         return Transform(1, 0, self.slant, 1, -self.slant * self.midline, 0)
+
+    def set_caret(self, font: TTFont) -> None:
+        font["hhea"].caretSlopeRise = self.upem
+        font["hhea"].caretSlopeRun = round(self.upem * self.slant)
 
     @classmethod
     def of(cls, latin: TTFont) -> Self:

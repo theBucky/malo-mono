@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 STROKES = {
     "i": "M1 28 Q5 28 10 29 Q10 14 11 1 M3 0 Q10 1 19 1 M7 42 L12 40",
     "l": "M0 43 Q5 43 10 43.5 Q10 21 11 1 M1 0 Q11 1 21 0.5",
@@ -129,26 +131,20 @@ ITALIC = {
     "a": "M20 24 C14 36 1 27 1 10 C1 -6 16 -3 20 22 L20 28 C20 12 18 -7 28 5",
 }
 
-# Horizontal spans measure the pen path before stroke expansion.
-SPANS = {
+STROKE_SPANS = {
     **dict.fromkeys("MW", 458),
     **dict.fromkeys("HNUDVXZYK", 423),
     **dict.fromkeys("BCGOQPERS", 405),
     **dict.fromkeys("I1", 340),
     **dict.fromkeys("ÆæŒœĦĲ", 464),
     **dict.fromkeys("ØøĽľďťÐĐđŁłẞ", 431),
-    "ı": 331,
-    "ȷ": 346,
     "—": 463,
     "‰": 475,
     "ĳ": 433,
-    "−": 387,
-    "≡": 387,
     **dict.fromkeys("023456789", 394),
     **dict.fromkeys("bceghnopqsuvx", 390),
-    "i": 331,
-    "l": 346,
-    "j": 346,
+    **dict.fromkeys("iı", 331),
+    **dict.fromkeys("ljȷ", 346),
     "f": 384,
     "r": 351,
     "w": 453,
@@ -162,12 +158,11 @@ SPANS = {
     **dict.fromkeys("()[]", 190),
     **dict.fromkeys("{}", 265),
     **dict.fromkeys("<>", 324),
-    "=": 387,
+    **dict.fromkeys("=−≡", 387),
     "+": 364,
     "-": 303,
     "_": 425,
-    "/": 381,
-    "\\": 381,
+    **dict.fromkeys("/\\", 381),
     "*": 352,
     "~": 386,
     "@": 467,
@@ -175,48 +170,30 @@ SPANS = {
 }
 CENTERS = {"(": 344, ")": 256, "[": 352, "]": 248, "{": 323, "}": 277}
 
-# Mark paths are relative to the attachment point, in font units.
+
+@dataclass(frozen=True)
+class Mark:
+    strokes: str
+    letters: str
+    spacing: str | None = None
+    below: bool = False
+    width: int | None = None
+
+
 MARKS = {
-    "\u0300": "M-93 56 L48 -45",
-    "\u0301": "M-48 -45 L93 56",
-    "\u0302": "M-128 -49 L0 52 L125 -45",
-    "\u0303": "M-135 -28 C-48 96 34 -95 135 28",
-    "\u0304": "M-116 -2 L116 2",
-    "\u0306": "M-119 42 Q-5 -119 119 42",
-    "\u0307": "M-14 9 L14 -9",
-    "\u0308": "M-90 9 L-77 -5 M77 9 L90 -5",
-    "\u030a": "M0 77 C-105 77 -105 -76 0 -76 C105 -76 105 77 0 77 Z",
-    "\u030b": "M-142 -44 L-52 54 M29 -44 L119 54",
-    "\u030c": "M-125 49 L0 -51 L128 51",
-    "\u0312": "M43 65 Q-39 4 -23 -59",
-    "\u0326": "M31 -118 Q32 -172 -36 -224",
-    "\u0327": "M0 15 Q106 -106 -20 -182",
-    "\u0328": "M41 16 Q-103 -171 60 -169",
+    "\u0300": Mark("M-93 56 L48 -45", "ÀÈÌÒÙàèìòùẀẁỲỳ"),
+    "\u0301": Mark("M-48 -45 L93 56", "ÁÉÍÓÚÝáéíóúýĆćĹĺŃńŔŕŚśŹźẂẃ", "´"),
+    "\u0302": Mark("M-128 -49 L0 52 L125 -45", "ÂÊÎÔÛâêîôûŴŵŶŷ", "ˆ"),
+    "\u0303": Mark("M-135 -28 C-48 96 34 -95 135 28", "ÃÑÕãñõĨĩŨũẼẽỸỹ", "˜"),
+    "\u0304": Mark("M-116 -2 L116 2", "ĀāĒēĪīŌōŪū"),
+    "\u0306": Mark("M-119 42 Q-5 -119 119 42", "ĂăĞğ", "˘"),
+    "\u0307": Mark("M-14 9 L14 -9", "ĊċĖėĠġİŻż", "˙"),
+    "\u0308": Mark("M-90 9 L-77 -5 M77 9 L90 -5", "ÄËÏÖÜäëïöüÿŸẄẅ", "¨"),
+    "\u030a": Mark("M0 77 C-105 77 -105 -76 0 -76 C105 -76 105 77 0 77 Z", "ÅåŮů", "˚", width=59),
+    "\u030b": Mark("M-142 -44 L-52 54 M29 -44 L119 54", "ŐőŰű", "˝"),
+    "\u030c": Mark("M-125 49 L0 -51 L128 51", "ČčĎĚěŇňŘřŠšŤŽž", "ˇ"),
+    "\u0312": Mark("M43 65 Q-39 4 -23 -59", "ģ"),
+    "\u0326": Mark("M31 -118 Q32 -172 -36 -224", "ȘșȚțĢĶķĻļŅņŖŗ", below=True),
+    "\u0327": Mark("M0 15 Q106 -106 -20 -182", "ÇçŞşŢţ", "¸", below=True),
+    "\u0328": Mark("M41 16 Q-103 -171 60 -169", "ĄąĘęĮįŲų", "˛", below=True),
 }
-
-BELOW = "\u0326\u0327\u0328"
-
-ACCENT_BASES = {
-    "\u0300": "AEIOUaeiouWwYy",
-    "\u0301": "AEIOUYaeiouyCcLlNnRrSsZzWw",
-    "\u0302": "AEIOUaeiouWwYy",
-    "\u0303": "ANOanoIiUuEeYy",
-    "\u0304": "AaEeIiOoUu",
-    "\u0306": "AaGg",
-    "\u0307": "CcEeGgIZz",
-    "\u0308": "AEIOUaeiouyYWw",
-    "\u030a": "AaUu",
-    "\u030b": "OoUu",
-    "\u030c": "CcDEeNnRrSsTZz",
-    "\u0326": "SsTt",
-    "\u0327": "CcGgKkLlNnRrSsTt",
-    "\u0328": "AaEeIiUu",
-}
-
-SPACING_MARKS = dict(
-    zip(
-        "´ˆ˜˘˙¨˚˝ˇ¸˛",
-        "\u0301\u0302\u0303\u0306\u0307\u0308\u030a\u030b\u030c\u0327\u0328",
-        strict=True,
-    )
-)

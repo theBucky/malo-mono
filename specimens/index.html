@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malo specimen</title>
+<style>
+  :root { color-scheme: light dark; --family: Malo; }
+  pre { font-family: var(--family), monospace; font-synthesis: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+  :root:not(:has(:target)) #malo, :target { color: inherit; text-decoration: none; font-weight: 700; outline: none; }
+  .details { font-size: 32px; }
+  .proof { font-size: 16px; line-height: 1.6; }
+  input { vertical-align: middle; }
+  .i { font-style: italic; }
+  .b { font-weight: 700; }
+  .u { text-decoration: underline from-font; text-underline-position: from-font; }
+</style>
+</head>
+<body>
+<pre>Subject: Malo specimen
+Family:  <span id="families"><a id="malo" href="#malo">Malo</a> | <a id="malokeley" href="#malokeley">Malokeley</a> | <a id="maloist" href="#maloist">Maloist</a> | <a id="malople" href="#malople">Malople</a> | <a id="maloha" href="#maloha">Maloha</a> | <a id="maloto" href="#maloto">Maloto</a> | <a id="malonotemono" href="#malonotemono">Malo Note Mono</a></span><span id="missing" hidden>
+Warning: fonts missing, run `uv run -m malo.build`</span>
+
+Malo           = Meslo LG M     + 文渊黑体
+Malokeley      = Berkeley Mono  + 文渊黑体
+Maloist        = Geist Mono     + 文渊黑体
+Malople        = Maple Mono     + 文渊黑体
+Maloha         = Hack           + 文渊黑体
+Maloto         = Noto Sans Mono + 文渊黑体
+Malo Note Mono = Malo Note      + 文渊黑体
+
+每个汉字恰好占两个西文格，表格与代码混排时保持对齐。</pre>
+<hr>
+<pre class="details"><span class="b">@ $ % &amp; # 8 0 m w</span>    <span class="b i">@ $ % &amp; # 8 0 m w</span></pre>
+<label>字号 <input id="size" type="range" min="12" max="32" value="16"> <output for="size">16 px</output></label>
+<pre class="proof">Regular      @note  $88.80  80%  &amp;&amp;  #8  0O1lI  会员价 ✓
+<span class="i">Italic       @note  $88.80  80%  &amp;&amp;  #8  0O1lI  会员价 ✓</span>
+<span class="b">Bold         @note  $88.80  80%  &amp;&amp;  #8  0O1lI  会员价 ✓</span>
+<span class="b i">Bold Italic  @note  $88.80  80%  &amp;&amp;  #8  0O1lI  会员价 ✓</span></pre>
+<hr>
+<pre>Regular      快速的棕色狐狸跳过懒狗 The quick brown fox
+<span class="i">Italic       快速的棕色狐狸跳过懒狗 The quick brown fox</span>
+<span class="b">Bold         快速的棕色狐狸跳过懒狗 The quick brown fox</span>
+<span class="b i">Bold Italic  快速的棕色狐狸跳过懒狗 The quick brown fox</span></pre>
+<hr>
+<pre>|----------|------|--------|
+| 名称     | 类型 | 说明   |
+|----------|------|--------|
+| name     | str  | 字段名 |
+| 字数统计 | int  | count  |
+|----------|------|--------|
+中中中中中中中中中中中中中中
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa
+「全角标点」，。！？；：（）【】《》“”‘’…—
+　全角空格　ｆｕｌｌｗｉｄｔｈ　１２３４５
+　ひらがな　カタカナ　ㄅㄆㄇㄈ　①②③④</pre>
+<hr>
+<pre>┌──────────┬──────┐
+│ 名称     │ 类型 │
+├──────────┼──────┤
+│ name     │ str  │
+└──────────┴──────┘
+<span class="u">ghostty 按下划线粗细绘制框线 underline</span></pre>
+<hr>
+<pre>// 统计每个字符出现的次数
+type Counts = Map&lt;string, number&gt;;
+
+export function countChars(text: string): Counts {
+  const counts: Counts = new Map();
+  for (const char of text) {
+    counts.set(char, (counts.get(char) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// 这行注释故意写得很长：检查代码块的自动换行，以及中英混排 mixed text 折行之后是否还贴着网格 grid cells。
+const user = { name: "zhang san", age: 42, tags: ["admin", "ops"] };
+if (user.age &gt;= 18 &amp;&amp; user.tags.includes("admin")) {
+  console.log(`welcome, ${user.name}`);  // 0O1lI iIl1 -&gt; =&gt;
+}</pre>
+<hr>
+<pre>ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789
+0O1lI| iIl1| {}[]()&lt;&gt; ~!@#$%^&amp;*_-+=;:'",.?/\ -&gt; =&gt; != == &lt;= &gt;= &lt;- ::
+ÀÁÂÃÄÅÆÇÈÉÊË àáâãäåæçèéêë ìíîïĩīĭįı ßÐðÞþ ΑΒΓΔ αβγδ АБВГ абвг іїĳ
+天地玄黄 宇宙洪荒 日月盈昃 辰宿列张 寒来暑往 秋收冬藏
+劍外忽傳收薊北 初聞涕淚滿衣裳 卻看妻子愁何在 漫卷詩書喜欲狂</pre>
+<script>
+  const styles = {
+    Regular: { weight: "400", style: "normal" },
+    Italic: { weight: "400", style: "italic" },
+    Bold: { weight: "700", style: "normal" },
+    BoldItalic: { weight: "700", style: "italic" },
+  };
+  const families = [...document.querySelectorAll("#families a")];
+  for (const link of families) {
+    const slug = link.text.replaceAll(" ", "");
+    for (const [style, descriptors] of Object.entries(styles)) {
+      const url = `../fonts/${slug}/${slug}-${style}.ttf`;
+      document.fonts.add(new FontFace(link.text, `url("${url}")`, descriptors));
+    }
+  }
+  Promise.all(families.map(link => document.fonts.load(`1em "${link.text}"`)))
+    .catch(() => document.getElementById("missing").hidden = false);
+
+  function selectFamily() {
+    const link = families.find(link => link.hash === location.hash) ?? families[0];
+    document.documentElement.style.setProperty("--family", `"${link.text}"`);
+  }
+  window.addEventListener("hashchange", selectFamily);
+  selectFamily();
+
+  document.querySelector("#size").addEventListener("input", event => {
+    const size = event.target.value;
+    document.querySelector("output").value = size + " px";
+    document.querySelector(".proof").style.fontSize = size + "px";
+  });
+</script>
+</body>
+</html>
