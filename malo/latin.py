@@ -13,10 +13,12 @@ from fontTools.ttLib.tables import otTables, otTraverse
 from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
 
-from . import note
-from .files import UPSTREAM, berkeley_path, download, fetch_release
+from .family import Style
 from .glyphs import draw_glyphs, merge_glyphs, transform_glyphs, unicode_cmap
-from .styles import ITALIC_ANGLE, Grid, Style
+from .grid import ITALIC_ANGLE, Grid
+from .note import font as note_font
+from .paths import UPSTREAM
+from .upstream import berkeley_path, download, fetch_release
 
 BOX_DRAWING = range(0x2500, 0x2580)
 BLOCK_ELEMENTS = range(0x2580, 0x25A0)
@@ -186,7 +188,7 @@ def add_berkeley_symbols(
 
 
 def load_note_mono(style: Style) -> TTFont:
-    font = note.build(style, monospace=True)
+    font = note_font.build(style, monospace=True)
     symbols = (
         *map(ord, "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"),
         *map(ord, "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd"),

@@ -12,40 +12,6 @@ ITALIC_ANGLE = 11
 
 
 @dataclass(frozen=True)
-class Style:
-    bold: bool = False
-    italic: bool = False
-
-    @property
-    def name(self) -> str:
-        if self.italic:
-            return "Bold Italic" if self.bold else "Italic"
-        return "Bold" if self.bold else "Regular"
-
-    @property
-    def slug(self) -> str:
-        return self.name.replace(" ", "")
-
-    @property
-    def weight(self) -> int:
-        return 700 if self.bold else 400
-
-    @property
-    def cjk_weight(self) -> int:
-        return 700 if self.bold else 425
-
-    def apply(self, font: TTFont) -> None:
-        os2 = font["OS/2"]
-        os2.usWeightClass = self.weight
-        regular = not (self.bold or self.italic)
-        os2.fsSelection = os2.fsSelection & ~0b1100001 | self.bold << 5 | self.italic | regular << 6
-        font["head"].macStyle = self.bold | self.italic << 1
-
-
-STYLES = (Style(), Style(italic=True), Style(bold=True), Style(bold=True, italic=True))
-
-
-@dataclass(frozen=True)
 class Grid:
     upem: int
     cell: int

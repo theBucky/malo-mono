@@ -6,9 +6,11 @@ from typing import TypedDict
 
 from fontTools.ttLib import TTFont
 
-from malo.files import BUILD, NOTE_MONO, berkeley_path
+from malo.family import STYLES
 from malo.glyphs import unicode_cmap
-from malo.styles import STYLES
+from malo.note.font import NOTE_MONO
+from malo.paths import BUILD
+from malo.upstream import berkeley_path
 
 OUTPUT = BUILD / "specimens" / "note-specimen.html"
 

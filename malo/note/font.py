@@ -11,12 +11,15 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
-from sources.note import mono
-from sources.note.strokes import ACCENTS, ALTERNATES, BOLD, NOTDEF, STROKES, Drawing
-from sources.note.symbols import ink, path_from, separators, symbols
+from ..family import Family, Style
+from ..grid import ITALIC_ANGLE, Grid
+from . import mono
+from .pen import ink, path_from
+from .strokes import ACCENTS, ALTERNATES, BOLD, NOTDEF, STROKES, Drawing
+from .symbols import separators, symbols
 
-from .files import NOTE
-from .styles import ITALIC_ANGLE, Grid, Style
+NOTE = Family("Malo Note", "1.400")
+NOTE_MONO = Family("Malo Note Mono", "0.511")
 
 X_SCALE = 17.5
 Y_SCALE = 18
@@ -263,8 +266,3 @@ def build(style: Style, *, monospace: bool) -> TTFont:
         if grid.slant:
             grid.set_caret(builder.font)
     return builder.font
-
-
-if __name__ == "__main__":
-    for style in (Style(), Style(bold=True)):
-        NOTE.save(build(style, monospace=False), style)

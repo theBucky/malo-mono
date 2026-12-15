@@ -7,9 +7,10 @@ from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.varLib import instancer
 
-from .files import CACHE, fetch_release
 from .glyphs import transform_glyphs, unicode_cmap
-from .styles import Grid
+from .grid import Grid
+from .paths import CACHE
+from .upstream import fetch_release
 
 CJK_SCALE = 0.95
 CJK_RANGES = (

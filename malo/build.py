@@ -9,9 +9,11 @@ from fontTools.ttLib import TTFont
 
 from . import latin
 from .cjk import cjk_glyphs
-from .files import CACHE, NOTE_MONO, Family
+from .family import STYLES, Family, Style
 from .glyphs import merge_glyphs
-from .styles import STYLES, Grid, Style
+from .grid import Grid
+from .note.font import NOTE_MONO
+from .paths import CACHE
 
 # ghostty draws box drawing itself, with lines as thick as the underline.
 UNDERLINE_THICKNESS = 0.1
