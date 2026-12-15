@@ -5,7 +5,7 @@
 | family | latin source | adjustments |
 | --- | --- | --- |
 | malo | [meslo lg m](https://github.com/andreberg/Meslo-Font) | bold uses the regular box drawings |
-| malokeley | [berkeley mono](https://usgraphics.com/products/berkeley-mono) | extra bold for bold and bold italic |
+| malokeley | [berkeley mono](https://usgraphics.com/products/berkeley-mono) | extra bold for bold and bold italic, dots on `i` and `j` at 85% |
 | maloist | [geist mono](https://github.com/vercel/geist-font) | weights 420 and 700, coding ligatures removed |
 | malople | [maple mono nl](https://github.com/subframe7536/maple-font) | weights 400 and 700, no ligatures |
 | maloha | [hack](https://github.com/source-foundry/Hack) | slashed zero from [alt-hack](https://github.com/source-foundry/alt-hack) |

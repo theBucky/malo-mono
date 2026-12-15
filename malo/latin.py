@@ -47,7 +47,10 @@ def load_meslo(style: Style) -> TTFont:
 
 
 def load_malokeley(style: Style) -> TTFont:
-    return TTFont(berkeley_path(style, bold_variant="ExtraBold"))
+    font = TTFont(berkeley_path(style, bold_variant="ExtraBold"))
+    cmap = unicode_cmap(font)
+    scale_tittles(font, {cmap[ord(letter)] for letter in "ij"}, 0.85)
+    return font
 
 
 def pin_axes(font: TTFont, **axes: float) -> None:
@@ -113,18 +116,19 @@ def load_openmono(style: Style) -> TTFont:
                 glyf[default], hmtx[default] = glyf[alternate], hmtx[alternate]
     # the ligature sets for each programming language reuse lookups of calt.
     drop_features(font, {"cv01"} | {tag for tag, used in lookups.items() if used & lookups["calt"]})
-    scale_tittles(font, 0.8)
-    return font
-
-
-def scale_tittles(font: TTFont, scale: float) -> None:
-    cmap, glyf = unicode_cmap(font), font["glyf"]
+    cmap = unicode_cmap(font)
     dotted = {cmap[ord(letter)] for letter in "ijįɨɉʝϳіјḭịĳᶖ"}
     # turkic text and the wide forms substitute copies of these letters.
     for lookup in font["GSUB"].table.LookupList.Lookup:
         if lookup.LookupType == 1:
             for subtable in lookup.SubTable:
                 dotted |= {subtable.mapping[name] for name in dotted & subtable.mapping.keys()}
+    scale_tittles(font, dotted, 0.8)
+    return font
+
+
+def scale_tittles(font: TTFont, dotted: set[str], scale: float) -> None:
+    glyf = font["glyf"]
     x_height = font["OS/2"].sxHeight
     for name in dotted:
         glyph = glyf[name]
