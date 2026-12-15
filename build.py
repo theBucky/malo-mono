@@ -38,8 +38,9 @@ CJK_SCALE = 0.95
 UNDERLINE_THICKNESS = 0.1
 
 BOX_DRAWING = range(0x2500, 0x2580)
+BLOCK_ELEMENTS = range(0x2580, 0x25A0)
 POWERLINE_SEPARATORS = range(0xE0B0, 0xE0B4)
-CELL_ALIGNED = (*BOX_DRAWING, *range(0x2580, 0x25A0), *POWERLINE_SEPARATORS)
+CELL_ALIGNED = (*BOX_DRAWING, *BLOCK_ELEMENTS, *POWERLINE_SEPARATORS)
 CJK_RANGES = (
     (0x2460, 0x24FF),
     (0x2E80, 0x2EFF),
@@ -95,9 +96,13 @@ def load_meslo(style: Style) -> TTFont:
     return font
 
 
-def load_berkeley_mono(style: Style) -> TTFont:
+def berkeley_path(style: Style) -> Path:
     variant = style.name.replace("Italic", "Oblique").replace(" ", "-")
-    return TTFont(UPSTREAM / f"BerkeleyMono-{variant}.ttf")
+    return UPSTREAM / f"BerkeleyMono-{variant}.ttf"
+
+
+def load_berkeley_mono(style: Style) -> TTFont:
+    return TTFont(berkeley_path(style))
 
 
 def pin_axes(font: TTFont, **axes: float) -> None:
@@ -166,6 +171,35 @@ def load_hack(style: Style) -> TTFont:
     return font
 
 
+def copyright_notice(*fonts: TTFont) -> str:
+    return " ".join(text for font in fonts if (text := font["name"].getDebugName(0)))
+
+
+def add_berkeley_symbols(
+    font: TTFont, style: Style, grid: Grid, cells: range, symbols: Collection[int]
+) -> None:
+    source = load_berkeley_mono(Style(bold=style.bold))
+    scale = grid.cell / Grid.of(source).cell
+    draw_glyphs(font, source, symbols, Transform(scale, 0, 0, scale, 0, 0))
+    line_box = source["hhea"]
+    line_scale = grid.line_height / (line_box.ascent - line_box.descent)
+    fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
+    draw_glyphs(font, source, cells, fill)
+    font["name"].setName(copyright_notice(font, source), 0, 3, 1, 0x409)
+
+
+def load_note_mono(style: Style) -> TTFont:
+    font = note.build(style)
+    # Only blocks fill the line height. Box strokes keep the gap between rows.
+    symbols = (
+        *map(ord, "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"),
+        *map(ord, "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd"),
+        *range(0xE0A0, 0xE0A4),
+    )
+    add_berkeley_symbols(font, style, Grid.of(font), BLOCK_ELEMENTS, symbols)
+    return font
+
+
 def load_noto_sans_mono(style: Style) -> TTFont:
     tag = "NotoSansMono-v2.014"
     release = download(
@@ -180,18 +214,9 @@ def load_noto_sans_mono(style: Style) -> TTFont:
     if style.italic:
         font["post"].italicAngle = -11
     grid = Grid.of(font)
-    berkeley = TTFont(UPSTREAM / f"BerkeleyMono-{'Bold' if style.bold else 'Regular'}.ttf")
-    scale = grid.cell / Grid.of(berkeley).cell
     # noto sans mono lacks some of these symbols and draws the rest thin, small or two cells wide.
     symbols = (*map(ord, "฿←↑→↓↔↕↖↗↘↙∏∑∫■▲△▶▷▼▽◀◁◊\ufffd"), *range(0xE0A0, 0xE0A4))
-    draw_glyphs(font, berkeley, symbols, Transform(scale, 0, 0, scale, 0, 0))
-    # berkeley mono draws the powerline separators across its line box.
-    line_box = berkeley["hhea"]
-    line_scale = grid.line_height / (line_box.ascent - line_box.descent)
-    fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
-    draw_glyphs(font, berkeley, POWERLINE_SEPARATORS, fill)
-    names = font["name"]
-    names.setName(f"{names.getDebugName(0)} {berkeley['name'].getDebugName(0)}", 0, 3, 1, 0x409)
+    add_berkeley_symbols(font, style, grid, POWERLINE_SEPARATORS, symbols)
     cmap, glyf = unicode_cmap(font), font["glyf"]
     x_glyph = glyf[cmap[ord("x")]]
     op_mid = ((x_glyph.yMin + x_glyph.yMax) / 2 + grid.midline) / 2
@@ -241,7 +266,7 @@ FAMILIES = (
     Family("Malople", load_maple_mono),
     Family("Maloha", load_hack),
     Family("Maloto", load_noto_sans_mono),
-    Family("Malo Note Mono", note.build, version="0.300"),
+    Family("Malo Note Mono", load_note_mono, version="0.400"),
 )
 
 
@@ -321,6 +346,7 @@ def draw_glyphs(
     cmap, source_cmap, outlines = unicode_cmap(font), unicode_cmap(source), source.getGlyphSet()
     added = {cp: f"uni{cp:04X}" for cp in unicodes if cp not in cmap}
     names = cmap | added
+    cell = font["hmtx"][cmap[32]][0]
     glyph_order = font.getGlyphOrder() + list(added.values())
     glyf, hmtx = font["glyf"], font["hmtx"]
     for cp in unicodes:
@@ -332,7 +358,7 @@ def draw_glyphs(
         glyph = pen.glyph()
         glyph.recalcBounds(glyf)
         glyf[names[cp]] = glyph
-        hmtx[names[cp]] = (round(outline.width * transform.xx), glyph.xMin)
+        hmtx[names[cp]] = (cell, glyph.xMin)
     font.setGlyphOrder(glyph_order)
     for table in font["cmap"].tables:
         if table.isUnicode():
@@ -411,15 +437,12 @@ def build(family: Family, style: Style) -> Path:
     latin = family.load(style)
     grid = Grid.of(latin)
     cjk = cjk_glyphs(style.cjk_weight, grid)
-    copyright_notice = " ".join(
-        notice for font in (latin, cjk) if (notice := font["name"].getDebugName(0))
-    )
     merge_glyphs(latin, cjk)
     set_line_height(latin, grid)
     latin["post"].underlineThickness = round(UNDERLINE_THICKNESS * grid.upem)
     latin["post"].isFixedPitch = 1
     latin["OS/2"].xAvgCharWidth = grid.cell
-    postscript_name = rename(latin, family, style, copyright_notice)
+    postscript_name = rename(latin, family, style, copyright_notice(latin, cjk))
     OUTPUT.mkdir(parents=True, exist_ok=True)
     output = OUTPUT / f"{postscript_name}.ttf"
     latin.save(output)

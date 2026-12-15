@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from unicodedata import normalize
 
 import pathops
 from fontTools.agl import UV2AGL
@@ -38,13 +39,12 @@ def outline(drawing: Drawing) -> tuple[Glyph, int]:
     return glyph(path), round(path.bounds[2] + right * X_SCALE + SIDE_SPACE)
 
 
-def mono_outline(char: str, strokes: str, pen_width: int, slant: float) -> Glyph:
-    base = ACCENTS[char][0] if char in ACCENTS else char
+def mono_outline(char: str, strokes: str, pen_width: int, slant: float) -> pathops.Path:
     path = path_from(strokes)
     width = path.bounds[2] - path.bounds[0]
-    span = note_mono.SPANS.get(base, min(451, X_SCALE * width))
+    span = note_mono.SPANS.get(char, min(451, X_SCALE * width))
     scale = span / width if width else X_SCALE
-    shear = slant if base.isalnum() or base in "()[]{}&$" else 0
+    shear = slant if char.isalnum() or char in "()[]{}&$" else 0
     path = path.transform(scale, 0, shear * MONO_Y_SCALE, MONO_Y_SCALE)
     width = path.bounds[2] - path.bounds[0]
     limit = CELL - pen_width - 44
@@ -53,7 +53,59 @@ def mono_outline(char: str, strokes: str, pen_width: int, slant: float) -> Glyph
     path = ink(path, pen_width)
     center = note_mono.CENTERS.get(char, CELL / 2)
     shift = center - (path.bounds[0] + path.bounds[2]) / 2
-    return glyph(path.transform(translateX=shift))
+    return path.transform(translateX=shift)
+
+
+def mono_paths(style: Style, grid: Grid, pen_width: int) -> dict[str, pathops.Path]:
+    strokes = {char: drawing[1] for char, drawing in STROKES.items()}
+    strokes.update(note_mono.STROKES)
+    if style.bold:
+        strokes.update(note_mono.BOLD)
+    if style.italic:
+        strokes.update(note_mono.ITALIC)
+    for char, (base, bar) in note_mono.CROSSBARS.items():
+        strokes[char] = f"{strokes[base]} {bar}"
+    widths = note_mono.BOLD_WIDTHS if style.bold else {}
+    paths = {
+        char: mono_outline(char, drawing, widths.get(char, pen_width), grid.slant)
+        for char, drawing in strokes.items()
+    }
+
+    paths["µ"] = paths["μ"]
+    marks = {}
+    for mark, drawing in note_mono.MARKS.items():
+        width = 59 if mark == "\u030a" else 81 if style.bold else 65
+        path = ink(path_from(drawing).transform(1, 0, grid.slant, 1), width)
+        marks[mark] = path
+        y = 0 if mark in note_mono.BELOW else 710
+        paths[mark] = path.transform(translateX=CELL / 2, translateY=y)
+    for char, mark in note_mono.SPACING_MARKS.items():
+        paths[char] = paths[mark]
+
+    for mark, letters in note_mono.ACCENT_BASES.items():
+        for base in letters:
+            char = normalize("NFC", base + mark)
+            accent = "\u0312" if char == "ģ" else mark
+            if char in "ĢĶķĻļŅņŖŗ":
+                accent = "\u0326"
+            below = accent in note_mono.BELOW
+            stem = "ı" if base == "i" and not below else base
+            tall = base.isupper() or base == "l"
+            y = 0 if below else 920 if tall else 710
+            x = CELL / 2 + grid.slant * (y - (grid.midline if tall else 245))
+            if char == "Ą":
+                x = paths[base].bounds[2] - pen_width / 2 - 41
+            elif accent == "\u0328":
+                x += 145 if base == "a" else 70
+            elif char == "Ĺ":
+                x -= 130
+            path = pathops.Path()
+            path.addPath(paths[stem])
+            path.addPath(marks[accent].transform(translateX=x, translateY=y))
+            if below:
+                path.simplify(clockwise=True)
+            paths[char] = path
+    return paths
 
 
 def features(variants: dict[str, str]) -> str:
@@ -102,31 +154,9 @@ def features(variants: dict[str, str]) -> str:
 
 
 def build(style: Style | None = None) -> TTFont:
-    characters = STROKES.copy()
     bold = style is not None and style.bold
     angle = 11 if style and style.italic else 0
     grid = None
-    if style:
-        pen_width = 111 if bold else 77
-        grid = Grid(1000, CELL, 21 * MONO_Y_SCALE, math.tan(math.radians(angle)))
-        ascent, descent = grid.ascent, grid.descent
-        x_height, cap_height, axis = 532, 752, 306
-        overrides = note_mono.STROKES.copy()
-        if bold:
-            overrides.update(note_mono.BOLD)
-        if style.italic:
-            overrides.update(note_mono.ITALIC)
-        for char, strokes in overrides.items():
-            characters[char] = (0, strokes, 0)
-    else:
-        pen_width = PEN_WIDTH
-        ascent, descent = 1020, -430
-        x_height, cap_height, axis = 560, 790, 270
-
-    for char, (base, accent) in ACCENTS.items():
-        left, strokes, right = characters[base]
-        characters[char] = (left, f"{strokes} {accent}", right)
-
     cmap = {32: "space", 160: "space", 0x2010: "hyphen", 0x2011: "hyphen"}
 
     def name_for(char: str) -> str:
@@ -137,14 +167,23 @@ def build(style: Style | None = None) -> TTFont:
 
     outlines: dict[str, tuple[Glyph, int]] = {}
     variants = {}
-    if grid:
-        widths = note_mono.BOLD_WIDTHS if bold else {}
+    if style:
+        pen_width = 111 if bold else 77
+        grid = Grid(1000, CELL, 21 * MONO_Y_SCALE, math.tan(math.radians(angle)))
+        ascent, descent = grid.ascent, grid.descent
+        x_height, cap_height, axis = 532, 752, 306
         outlines["space"] = TTGlyphPen(None).glyph(), CELL
-        outlines[".notdef"] = mono_outline(".notdef", NOTDEF[1], pen_width, grid.slant), CELL
-        for char, (_, strokes, _) in characters.items():
-            width = widths.get(char, pen_width)
-            outlines[name_for(char)] = mono_outline(char, strokes, width, grid.slant), CELL
+        outlines[".notdef"] = glyph(mono_outline(".notdef", NOTDEF[1], pen_width, 0)), CELL
+        for char, path in mono_paths(style, grid, pen_width).items():
+            outlines[name_for(char)] = glyph(path), CELL
     else:
+        pen_width = PEN_WIDTH
+        ascent, descent = 1020, -430
+        x_height, cap_height, axis = 560, 790, 270
+        characters = STROKES.copy()
+        for char, (base, accent) in ACCENTS.items():
+            left, strokes, right = characters[base]
+            characters[char] = (left, f"{strokes} {accent}", right)
         outlines["space"] = TTGlyphPen(None).glyph(), round(19 * X_SCALE) + 2 * SIDE_SPACE
         outlines[".notdef"] = outline(NOTDEF)
         for char, drawing in characters.items():
@@ -154,7 +193,13 @@ def build(style: Style | None = None) -> TTFont:
             variants[letter] = name
             outlines[name] = outline(drawing)
 
-    for char, path in symbols(pen_width, bold=bold).items():
+    signs = symbols(pen_width, bold=bold)
+    if grid:
+        signs["◀"] = signs["▶"].transform(-1, 0, 0, -1)
+        signs["◁"] = signs["▷"].transform(-1, 0, 0, -1)
+        signs["△"] = signs["▷"].transform(0, 1, -1, 0)
+        signs["▽"] = signs["▷"].transform(0, -1, 1, 0)
+    for char, path in signs.items():
         xmin, _, xmax, _ = path.bounds
         advance = CELL if grid else round(xmax - xmin) + 112
         centered = path.transform(translateX=(advance - xmin - xmax) / 2, translateY=axis)

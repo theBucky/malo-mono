@@ -14,9 +14,11 @@ variants swap the latin glyphs:
 
 [malo note](fonts/MaloNote-Regular.ttf) is a proportional handwriting font for english. contextual alternates vary repeated letters in words such as `coffee` and `balloon`. `uv run note.py` builds this font from pen strokes.
 
-[malo note mono](specimen.html#malonotemono) pairs the handwriting with wenyuan sans sc. a slashed zero and slab-serif `l` keep code readable. [regular](fonts/MaloNoteMono-Regular.ttf), [italic](fonts/MaloNoteMono-Italic.ttf), [bold](fonts/MaloNoteMono-Bold.ttf) and [bold italic](fonts/MaloNoteMono-BoldItalic.ttf) share the same grid. the italic styles slant latin and cjk by 11 degrees while keeping operators and arrows upright.
+[malo note mono](specimen.html#malonotemono) pairs the handwriting with wenyuan sans sc. a slashed zero and slab-serif `l` keep code readable. [regular](fonts/MaloNoteMono-Regular.ttf), [italic](fonts/MaloNoteMono-Italic.ttf), [bold](fonts/MaloNoteMono-Bold.ttf) and [bold italic](fonts/MaloNoteMono-BoldItalic.ttf) share the same grid. the italic styles slant latin and cjk by 11 degrees while keeping operators and arrows upright. the box strokes retain berkeley mono's gap between rows. block elements fill the line height.
 
 both fonts include arrows, math operators, check marks, geometric shapes and the four powerline separators (`u+e0b0` to `u+e0b3`).
+
+`uv run compare.py` reads the four local berkeley mono and malo note mono pairs and writes `build/note-specimen.html`. the specimen shows both glyphs for each code point, with filters for missing characters, symbols and double-width text.
 
 ## build
 
@@ -32,7 +34,7 @@ the build only reads these latin fonts from `sources/upstream/`, so place them t
 
 - malokeley: the four berkeley mono files (`BerkeleyMono-Regular.ttf`, `-Oblique`, `-Bold`, `-Bold-Oblique`)
 - malople: the two maple mono nl variable fonts (`MapleMonoNL[wght].ttf`, `MapleMonoNL-Italic[wght].ttf`)
-- maloto: the two upright berkeley mono files (`BerkeleyMono-Regular.ttf`, `-Bold`)
+- maloto and malo note mono: the two upright berkeley mono files (`BerkeleyMono-Regular.ttf`, `-Bold`)
 
 wenyuan, geist mono and hack are downloaded from their latest github releases into `build/`, beside the intermediate fonts, so clearing `build/` also updates them. meslo lg m (tag `v1.2.1`), noto sans mono (tag `NotoSansMono-v2.014`) and the alt-hack zero (a pinned commit) are downloaded there too. open `specimen.html` in a browser to see every font.
 
@@ -47,4 +49,4 @@ latin glyphs stay as they ship, apart from the changes below. meslo bold has no 
 
 ## licenses
 
-meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics, so malokeley and maloto, which carry its glyphs, can't be shared. geist mono, maple mono and noto sans mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
+meslo lg uses the apache license 2.0, derived from menlo and bitstream vera. berkeley mono is a commercial font from u.s. graphics, so malokeley, maloto and malo note mono, which carry its glyphs, can't be shared. geist mono, maple mono and noto sans mono use the sil open font license 1.1 without reserved font names. hack and alt-hack use the mit license, and the bitstream vera glyphs under hack use the bitstream vera license, which reserves the names bitstream and vera. wenyuan sans uses the sil open font license 1.1 with reserved font names, which is why this font uses a different name.
