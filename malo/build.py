@@ -25,7 +25,7 @@ LATIN_LOADERS: dict[Family, Callable[[Style], TTFont]] = {
     Family("Malople"): latin.load_maple_mono,
     Family("Maloha"): latin.load_hack,
     Family("Maloto"): latin.load_noto_sans_mono,
-    Family("Malopen"): latin.load_openmono,
+    Family("Malopen", "0.2"): latin.load_openmono,
     NOTE_MONO: latin.load_note_mono,
 }
 

@@ -126,6 +126,12 @@ def load_openmono(style: Style) -> TTFont:
             for subtable in lookup.SubTable:
                 dotted |= {subtable.mapping[name] for name in dotted & subtable.mapping.keys()}
     scale_tittles(font, dotted, 0.8)
+    with TTFont(berkeley_path(style)) as source:
+        grid = Grid.of(source)
+        # berkeley slants from the baseline; openmono slants from mid-cap height.
+        dx = (Grid.of(font).cell - grid.cell) / 2 + grid.shear.dx
+        draw_glyphs(font, source, [ord("`")], Transform().translate(dx))
+        font["name"].setName(copyright_notice(font, source), 0, 3, 1, 0x409)
     return font
 
 
