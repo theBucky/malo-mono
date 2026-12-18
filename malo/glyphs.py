@@ -5,6 +5,7 @@ from fontTools.pens.filterPen import DecomposingFilterPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables import otTables, otTraverse
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
 
@@ -19,6 +20,7 @@ def transform_glyphs(
 ) -> None:
     glyf, hmtx = font["glyf"], font["hmtx"]
     linear = Transform(*transform[:4], 0, 0)
+    inverse = linear.inverse()
     names = [name for name in font.getGlyphOrder() if name not in skip]
     for name in names:
         glyph = glyf[name]
@@ -26,6 +28,10 @@ def transform_glyphs(
             for component in glyph.components:
                 x, y = linear.transformPoint((component.x, component.y))
                 component.x, component.y = round(x), round(y)
+                if hasattr(component, "transform"):
+                    (xx, xy), (yx, yy) = component.transform
+                    own = linear.transform(Transform(xx, xy, yx, yy, 0, 0)).transform(inverse)
+                    component.transform = [[own.xx, own.xy], [own.yx, own.yy]]
         elif glyph.numberOfContours > 0:
             points = transform.transformPoints(glyph.coordinates)
             glyph.coordinates = GlyphCoordinates([(round(x), round(y)) for x, y in points])
@@ -34,6 +40,14 @@ def transform_glyphs(
         if glyph.numberOfContours != 0:
             glyph.recalcBounds(glyf)
             hmtx[name] = (hmtx[name][0], glyph.xMin)
+
+
+def transform_anchors(font: TTFont, transform: Transform) -> None:
+    for path in otTraverse.dfs_base_table(font["GPOS"].table):
+        anchor = path[-1].value
+        if isinstance(anchor, otTables.Anchor):
+            x, y = transform.transformPoint((anchor.XCoordinate, anchor.YCoordinate))
+            anchor.XCoordinate, anchor.YCoordinate = round(x), round(y)
 
 
 def register_glyphs(font: TTFont, added: dict[int, str], order: list[str]) -> None:

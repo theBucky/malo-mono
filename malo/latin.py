@@ -9,12 +9,17 @@ from fontTools.misc.transform import Transform
 from fontTools.pens.cu2quPen import Cu2QuPointPen
 from fontTools.pens.ttGlyphPen import TTGlyphPointPen
 from fontTools.ttLib import TTFont
-from fontTools.ttLib.tables import otTables, otTraverse
 from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
 
 from .family import Style
-from .glyphs import draw_glyphs, merge_glyphs, transform_glyphs, unicode_cmap
+from .glyphs import (
+    draw_glyphs,
+    merge_glyphs,
+    transform_anchors,
+    transform_glyphs,
+    unicode_cmap,
+)
 from .grid import ITALIC_ANGLE, Grid
 from .note import font as note_font
 from .paths import UPSTREAM
@@ -52,6 +57,17 @@ def load_malokeley(style: Style) -> TTFont:
     font = TTFont(berkeley_path(style, bold_variant="ExtraBold"))
     cmap = unicode_cmap(font)
     scale_tittles(font, {cmap[ord(letter)] for letter in "ij"}, 0.8)
+    grid = Grid.of(font)
+    scale = 600 / grid.cell
+    # berkeley slants from the baseline.
+    slant = Transform(1, 0, grid.slant, 1, 0, 0)
+    stretch = slant.scale(scale, 1).transform(slant.inverse())
+    transform_glyphs(font, stretch)
+    transform_anchors(font, stretch)
+    hmtx = font["hmtx"]
+    hmtx.metrics = {
+        name: (round(advance * scale), lsb) for name, (advance, lsb) in hmtx.metrics.items()
+    }
     return font
 
 
@@ -246,9 +262,5 @@ def slant_noto(font: TTFont, grid: Grid) -> None:
     upright = frozenset(cmap[cp] for cp in CELL_ALIGNED)
     shear = grid.shear
     transform_glyphs(font, shear, skip=upright)
-    for path in otTraverse.dfs_base_table(font["GPOS"].table):
-        anchor = path[-1].value
-        if isinstance(anchor, otTables.Anchor):
-            x, _ = shear.transformPoint((anchor.XCoordinate, anchor.YCoordinate))
-            anchor.XCoordinate = round(x)
+    transform_anchors(font, shear)
     grid.set_caret(font)

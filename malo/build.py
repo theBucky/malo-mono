@@ -20,7 +20,7 @@ UNDERLINE_THICKNESS = 0.1
 
 LATIN_LOADERS: dict[Family, Callable[[Style], TTFont]] = {
     Family("Malo"): latin.load_meslo,
-    Family("Malokeley", "0.4"): latin.load_malokeley,
+    Family("Malokeley", "0.5"): latin.load_malokeley,
     Family("Maloist"): latin.load_geist_mono,
     Family("Malople"): latin.load_maple_mono,
     Family("Maloha"): latin.load_hack,
