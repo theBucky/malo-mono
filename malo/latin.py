@@ -51,7 +51,7 @@ def load_meslo(style: Style) -> TTFont:
 def load_malokeley(style: Style) -> TTFont:
     font = TTFont(berkeley_path(style, bold_variant="ExtraBold"))
     cmap = unicode_cmap(font)
-    scale_tittles(font, {cmap[ord(letter)] for letter in "ij"}, 0.85)
+    scale_tittles(font, {cmap[ord(letter)] for letter in "ij"}, 0.8)
     return font
 
 
