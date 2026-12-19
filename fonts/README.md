@@ -8,7 +8,7 @@ all eight monospace families use [wenyuan sans sc](https://github.com/takushun-w
 | [malokeley](Malokeley/) | [berkeley mono](https://usgraphics.com/products/berkeley-mono) | commercial |
 | [maloist](Maloist/) | [geist mono](https://github.com/vercel/geist-font) | sil ofl 1.1 |
 | [malople](Malople/) | [maple mono nl](https://github.com/subframe7536/maple-font) | sil ofl 1.1 |
-| [maloha](Maloha/) | [hack](https://github.com/source-foundry/Hack) and [alt-hack](https://github.com/source-foundry/alt-hack) | mit and bitstream vera |
+| [malovu](Malovu/) | [dejavu sans mono](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37) and berkeley mono | [bitstream vera, public domain](https://dejavu-fonts.github.io/License.html) and commercial |
 | [maloto](Maloto/) | [noto sans mono](https://github.com/notofonts/latin-greek-cyrillic) and berkeley mono | sil ofl 1.1 and commercial |
 | [malopen](Malopen/) | [openmono nerd](https://github.com/anomalyco/openmono) and berkeley mono | sil ofl 1.1, [icon licenses](https://github.com/anomalyco/openmono/blob/v1.002/fonts/OpenMonoNerd/NERD-FONTS.md) and commercial |
 | [malo note mono](MaloNoteMono/) | [malo note](MaloNote/) and berkeley mono | includes commercial glyphs |

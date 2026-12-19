@@ -6,7 +6,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import otTables, otTraverse
-from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
 
 
 def unicode_cmap(font: TTFont) -> dict[int, str]:
@@ -57,26 +57,28 @@ def register_glyphs(font: TTFont, added: dict[int, str], order: list[str]) -> No
             table.cmap.update(added)
 
 
+def set_cell_glyph(font: TTFont, name: str, glyph: Glyph, cell: int) -> None:
+    glyf = font["glyf"]
+    glyph.recalcBounds(glyf)
+    glyf[name] = glyph
+    font["hmtx"][name] = (cell, glyph.xMin)
+
+
 def draw_glyphs(
     font: TTFont, source: TTFont, unicodes: Collection[int], transform: Transform
 ) -> None:
     cmap, source_cmap, outlines = unicode_cmap(font), unicode_cmap(source), source.getGlyphSet()
     added = {cp: f"uni{cp:04X}" for cp in unicodes if cp not in cmap}
-    names = cmap | added
     cell = font["hmtx"][cmap[32]][0]
-    glyph_order = font.getGlyphOrder() + list(added.values())
-    glyf, hmtx = font["glyf"], font["hmtx"]
+    if added:
+        register_glyphs(font, added, font.getGlyphOrder() + list(added.values()))
     for cp in unicodes:
         outline = outlines[source_cmap[cp]]
         pen = TTGlyphPen(None)
         outline.draw(
             DecomposingFilterPen(TransformPen(pen, transform), outlines, reverseFlipped=True)
         )
-        glyph = pen.glyph()
-        glyph.recalcBounds(glyf)
-        glyf[names[cp]] = glyph
-        hmtx[names[cp]] = (cell, glyph.xMin)
-    register_glyphs(font, added, glyph_order)
+        set_cell_glyph(font, cmap[cp], pen.glyph(), cell)
 
 
 def merge_glyphs(latin: TTFont, source: TTFont, unicodes: Collection[int] | None = None) -> None:

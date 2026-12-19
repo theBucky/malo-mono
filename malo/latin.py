@@ -2,20 +2,18 @@ import io
 import zipfile
 from collections.abc import Collection
 from itertools import pairwise
-from types import SimpleNamespace
 
 from fontTools import subset
 from fontTools.misc.transform import Transform
-from fontTools.pens.cu2quPen import Cu2QuPointPen
-from fontTools.pens.ttGlyphPen import TTGlyphPointPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
-from fontTools.ufoLib.glifLib import readGlyphFromString
 from fontTools.varLib import instancer
 
 from .family import Style
 from .glyphs import (
     draw_glyphs,
     merge_glyphs,
+    set_cell_glyph,
     transform_anchors,
     transform_glyphs,
     unicode_cmap,
@@ -30,6 +28,10 @@ BLOCK_ELEMENTS = range(0x2580, 0x25A0)
 POWERLINE_SEPARATORS = range(0xE0B0, 0xE0B4)
 POWERLINE_SYMBOLS = range(0xE0A0, 0xE0A4)
 CELL_ALIGNED = (*BOX_DRAWING, *BLOCK_ELEMENTS, *POWERLINE_SEPARATORS)
+
+BERKELEY_BOX_DRAWING = "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"
+BERKELEY_ARROWS = "←↑→↓↔↕↖↗↘↙"
+BERKELEY_SHAPES = "■▲△▶▷▼▽◀◁◊"
 
 
 def archived_font(archive: zipfile.ZipFile, member: str) -> TTFont:
@@ -147,7 +149,7 @@ def load_openmono(style: Style) -> TTFont:
         # berkeley slants from the baseline; openmono slants from mid-cap height.
         dx = (Grid.of(font).cell - grid.cell) / 2 + grid.shear.dx
         draw_glyphs(font, source, [ord("`")], Transform().translate(dx))
-        font["name"].setName(copyright_notice(font, source), 0, 3, 1, 0x409)
+        include_copyright(font, source)
     return font
 
 
@@ -167,56 +169,88 @@ def scale_tittles(font: TTFont, dotted: set[str], scale: float) -> None:
         glyph.recalcBounds(glyf)
 
 
-def load_hack(style: Style) -> TTFont:
-    release = fetch_release("source-foundry/Hack", "Hack-{tag}-ttf.zip")
-    with zipfile.ZipFile(release) as archive:
-        font = archived_font(archive, f"ttf/Hack-{style.slug}.ttf")
-    commit = "9fab7328cfc208046cb7f3d713ec97a724d8219a"
-    designs = download(
-        f"https://github.com/source-foundry/alt-hack/archive/{commit}.zip",
-        f"alt-hack-{commit}.zip",
-    )
-    with zipfile.ZipFile(designs) as archive:
-        glif = archive.read(
-            f"alt-hack-{commit}/glyphs/u0030-forwardslash/{style.slug.lower()}/zero.glif"
-        )
-    source = SimpleNamespace()
-    pen = TTGlyphPointPen(None)
-    readGlyphFromString(glif, source, Cu2QuPointPen(pen, max_err=1))
-    glyph = pen.glyph()
-    glyf = font["glyf"]
-    glyph.recalcBounds(glyf)
-    name = unicode_cmap(font)[ord("0")]
-    glyf[name] = glyph
-    font["hmtx"][name] = (source.width, glyph.xMin)
-    return font
-
-
 def copyright_notice(*fonts: TTFont) -> str:
     return " ".join(text for font in fonts if (text := font["name"].getDebugName(0)))
 
 
+def include_copyright(font: TTFont, source: TTFont) -> None:
+    notice = copyright_notice(font, source)
+    # getDebugName prefers an earlier macintosh record over the new windows record.
+    font["name"].removeNames(nameID=0)
+    font["name"].setName(notice, 0, 3, 1, 0x409)
+
+
 def add_berkeley_symbols(
-    font: TTFont, style: Style, grid: Grid, cells: range, symbols: Collection[int]
+    font: TTFont, style: Style, grid: Grid, *, symbols: str, cells: Collection[int]
 ) -> None:
-    source = TTFont(berkeley_path(Style(bold=style.bold)))
-    scale = grid.cell / Grid.of(source).cell
-    draw_glyphs(font, source, symbols, Transform(scale, 0, 0, scale, 0, 0))
-    line_box = source["hhea"]
-    line_scale = grid.line_height / (line_box.ascent - line_box.descent)
-    fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
-    draw_glyphs(font, source, cells, fill)
-    font["name"].setName(copyright_notice(font, source), 0, 3, 1, 0x409)
+    with TTFont(berkeley_path(Style(bold=style.bold))) as source:
+        scale = grid.cell / Grid.of(source).cell
+        codes = (*map(ord, symbols), *POWERLINE_SYMBOLS)
+        draw_glyphs(font, source, codes, Transform().scale(scale))
+        line_box = source["hhea"]
+        line_scale = grid.line_height / (line_box.ascent - line_box.descent)
+        fill = Transform(scale, 0, 0, line_scale, 0, grid.descent - line_box.descent * line_scale)
+        draw_glyphs(font, source, cells, fill)
+        include_copyright(font, source)
+
+
+def load_dejavu_sans_mono(style: Style) -> TTFont:
+    release = "dejavu-fonts-ttf-2.37"
+    path = download(
+        f"https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/{release}.zip",
+        f"{release}.zip",
+    )
+    variant = ("Bold" if style.bold else "") + ("Oblique" if style.italic else "")
+    suffix = f"-{variant}" if variant else ""
+    with zipfile.ZipFile(path) as archive:
+        font = archived_font(archive, f"{release}/ttf/DejaVuSansMono{suffix}.ttf")
+    # dejavu builds the combining low lines and overline from the spacing underscores.
+    draw_glyphs(font, font, (0x0332, 0x0333, 0x203E), Transform())
+    grid = Grid.of(font)
+    add_berkeley_symbols(
+        font,
+        style,
+        grid,
+        symbols=f"_‗{BERKELEY_ARROWS}{BERKELEY_SHAPES}",
+        cells=(*map(ord, BERKELEY_BOX_DRAWING), *BLOCK_ELEMENTS, *POWERLINE_SEPARATORS),
+    )
+    compose_tab_arrows(font, grid)
+    return font
+
+
+def compose_tab_arrows(font: TTFont, grid: Grid) -> None:
+    # berkeley has no tab arrows. pair its arrows with its vertical rule.
+    cmap, glyf = unicode_cmap(font), font["glyf"]
+    rule = cmap[ord("│")]
+    arrow_width = 0.78
+    for tab, arrows in (("⇤", "←"), ("⇥", "→"), ("↹", "←→")):
+        pen = TTGlyphPen(glyf.glyphs)
+        scale, rise = (0.72, 0.42) if tab == "↹" else (1, 0)
+        for arrow in arrows:
+            name = cmap[ord(arrow)]
+            glyph = glyf[name]
+            height = glyph.yMax - glyph.yMin
+            center = (glyph.yMax + glyph.yMin) / 2
+            side = -1 if arrow == "←" else 1
+            target = center - side * height * rise
+            arrow_x = grid.cell * (1 - arrow_width) if arrow == "←" else 0
+            pen.addComponent(name, (arrow_width, 0, 0, scale, arrow_x, target - center * scale))
+            rule_scale = height * scale / grid.line_height
+            rule_x = side * grid.cell * 0.4
+            rule_y = target - grid.midline * rule_scale
+            pen.addComponent(rule, (1, 0, 0, rule_scale, rule_x, rule_y))
+        set_cell_glyph(font, cmap[ord(tab)], pen.glyph(), grid.cell)
 
 
 def load_note_mono(style: Style) -> TTFont:
     font = note_font.build(style, monospace=True)
-    symbols = (
-        *map(ord, "─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╱╲╳"),
-        *map(ord, "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd"),
-        *POWERLINE_SYMBOLS,
+    add_berkeley_symbols(
+        font,
+        style,
+        Grid.of(font),
+        symbols=BERKELEY_BOX_DRAWING + "§©®¶฿†‡₹₺₽₿™∂∏∑√∫◊◌\ufffd",
+        cells=BLOCK_ELEMENTS,
     )
-    add_berkeley_symbols(font, style, Grid.of(font), BLOCK_ELEMENTS, symbols)
     return font
 
 
@@ -232,8 +266,13 @@ def load_noto_sans_mono(style: Style) -> TTFont:
     if style.italic:
         font["post"].italicAngle = -ITALIC_ANGLE
     grid = Grid.of(font)
-    symbols = (*map(ord, "฿←↑→↓↔↕↖↗↘↙∏∑∫■▲△▶▷▼▽◀◁◊\ufffd"), *POWERLINE_SYMBOLS)
-    add_berkeley_symbols(font, style, grid, POWERLINE_SEPARATORS, symbols)
+    add_berkeley_symbols(
+        font,
+        style,
+        grid,
+        symbols=f"฿{BERKELEY_ARROWS}∏∑∫{BERKELEY_SHAPES}\ufffd",
+        cells=POWERLINE_SEPARATORS,
+    )
     align_noto_operators(font, grid)
     if style.italic:
         slant_noto(font, grid)

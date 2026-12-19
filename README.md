@@ -6,4 +6,4 @@ eight monospace families for code, plus [malo note](fonts/MaloNote/) for handwri
 
 ![malo note in prose and the eight monospace families printing "hello, 世界!" in different programming languages](specimens/malo.png)
 
-do not redistribute malokeley, maloto, malopen or malo note mono.
+do not redistribute malokeley, malovu, maloto, malopen or malo note mono.
