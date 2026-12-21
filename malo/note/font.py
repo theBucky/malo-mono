@@ -19,7 +19,7 @@ from .strokes import ACCENTS, ALTERNATES, BOLD, NOTDEF, STROKES, Drawing
 from .symbols import separators, symbols
 
 NOTE = Family("Malo Note", "1.400")
-NOTE_MONO = Family("Malo Note Mono", "0.511")
+NOTE_MONO = Family("Malo Note Mono", "0.512")
 
 X_SCALE = 17.5
 Y_SCALE = 18
@@ -89,8 +89,6 @@ def mono_outline(char: str, strokes: str, pen_width: int, slant: float) -> patho
 def mono_paths(style: Style, grid: Grid, pen_width: int) -> dict[str, pathops.Path]:
     strokes = {char: drawing[1] for char, drawing in STROKES.items()}
     strokes.update(mono.STROKES)
-    if style.bold:
-        strokes.update(mono.BOLD)
     if style.italic:
         strokes.update(mono.ITALIC)
     for char, (base, bar) in mono.CROSSBARS.items():
