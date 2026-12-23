@@ -154,10 +154,10 @@ CROSSBARS = {
 }
 
 BOLD_WIDTHS = {
-    **dict.fromkeys("ÆæŒœ", 91),
-    "@": 96,
-    "%": 102,
-    "‰": 76,
+    **dict.fromkeys("MWmw&", 118),
+    **dict.fromkeys("%°ĳ", 112),
+    **dict.fromkeys("ÆæŒœ@", 104),
+    "‰": 82,
 }
 
 ITALIC = {

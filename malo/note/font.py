@@ -19,7 +19,7 @@ from .strokes import ACCENTS, ALTERNATES, BOLD, NOTDEF, STROKES, Drawing
 from .symbols import separators, symbols
 
 NOTE = Family("Malo Note", "1.400")
-NOTE_MONO = Family("Malo Note Mono", "0.512")
+NOTE_MONO = Family("Malo Note Mono", "0.513")
 
 X_SCALE = 17.5
 Y_SCALE = 18
@@ -100,7 +100,7 @@ def mono_paths(style: Style, grid: Grid, pen_width: int) -> dict[str, pathops.Pa
     }
 
     paths["µ"] = paths["μ"]
-    mark_width = 81 if style.bold else 68
+    mark_width = 95 if style.bold else 68
     for mark, design in mono.MARKS.items():
         path = path_from(design.strokes).transform(1, 0, grid.slant, 1)
         accent = ink(path, design.width or mark_width)
@@ -190,7 +190,7 @@ def build(style: Style, *, monospace: bool) -> TTFont:
             outlines[name] = outline(ALTERNATES[letter], pen_width)
         characters = text_outlines(style, pen_width)
     else:
-        pen_width = 111 if style.bold else 84
+        pen_width = 130 if style.bold else 88
         angle = ITALIC_ANGLE if style.italic else 0
         grid = Grid(1000, CELL, 21 * MONO_Y_SCALE, math.tan(math.radians(angle)))
         ascent, descent = grid.ascent, grid.descent
